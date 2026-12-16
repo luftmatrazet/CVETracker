@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CVE Tracker — Exploitability in the Wild</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #141a24;
+    --panel-2: #1a2230;
+    --line: #232c3d;
+    --text: #e6edf3;
+    --muted: #8b96a7;
+    --accent: #3fb950;
+    --accent-2: #58a6ff;
+    --danger: #f85149;
+    --warn: #d29922;
+    --ok: #3fb950;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Inter', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 20% -10%, rgba(56,139,253,.08), transparent),
+                var(--bg);
+    color: var(--text); font-family: var(--sans); min-height: 100vh; padding: 0 0 60px;
+  }
+  header {
+    max-width: 1100px; margin: 0 auto; padding: 40px 24px 20px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #1f6feb, #3fb950); font-size: 22px;
+    box-shadow: 0 0 24px rgba(56,139,253,.35);
+  }
+  h1 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .toolbar {
+    max-width: 1100px; margin: 0 auto; padding: 0 24px;
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+  }
+  .search {
+    flex: 1; min-width: 280px; position: relative;
+  }
+  .search input {
+    width: 100%; padding: 14px 16px 14px 44px; border-radius: 12px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    font-size: 15px; outline: none; transition: border-color .15s;
+  }
+  .search input:focus { border-color: var(--accent-2); }
+  .search input::placeholder { color: var(--muted); }
+  .search .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  .filters { display: flex; gap: 8px; }
+  .chip {
+    padding: 10px 14px; border-radius: 10px; background: var(--panel);
+    border: 1px solid var(--line); color: var(--muted); cursor: pointer;
+    font-size: 13px; font-weight: 500; transition: all .15s;
+  }
+  .chip:hover { color: var(--text); }
+  .chip.active { background: rgba(56,139,253,.15); border-color: var(--accent-2); color: var(--accent-2); }
+  .stats {
+    max-width: 1100px; margin: 18px auto 0; padding: 0 24px;
+    display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted);
+  }
+  .stats b { color: var(--text); }
+  .list { max-width: 1100px; margin: 20px auto 0; padding: 0 24px; display: grid; gap: 12px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 18px; display: grid; grid-template-columns: 64px 1fr auto; gap: 16px;
+    align-items: center; transition: border-color .15s, transform .1s;
+  }
+  .card:hover { border-color: #30405c; transform: translateY(-1px); }
+  .score-badge {
+    width: 64px; height: 64px; border-radius: 12px; display: grid; place-items: center;
+    font-family: var(--mono); font-weight: 700; font-size: 20px;
+    background: var(--panel-2); border: 1px solid var(--line);
+  }
+  .score-high { color: var(--danger); border-color: rgba(248,81,73,.4); background: rgba(248,81,73,.08); }
+  .score-med  { color: var(--warn); border-color: rgba(210,153,34,.4); background: rgba(210,153,34,.08); }
+  .score-low  { color: var(--ok); border-color: rgba(63,185,80,.4); background: rgba(63,185,80,.08); }
+  .cve-main h3 { font-size: 15px; font-weight: 600; }
+  .cve-main .id { font-family: var(--mono); font-size: 12px; color: var(--accent-2); margin-top: 2px; }
+  .cve-main .meta { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .tag {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600;
+    background: var(--panel-2); border: 1px solid var(--line);
+  }
+  .tag.kev { color: var(--danger); border-color: rgba(248,81,73,.4); background: rgba(248,81,73,.1); }
+  .actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .actions a { color: var(--accent-2); font-size: 12px; text-decoration: none; }
+  .actions a:hover { text-decoration: underline; }
+  .sev { font-family: var(--mono); font-size: 11px; font-weight: 700; }
+  .sev-CRITICAL { color: var(--danger); } .sev-HIGH { color: #ff7b72; }
+  .sev-MEDIUM { color: var(--warn); } .sev-LOW { color: var(--ok); } .sev-NA, .sev-N/A { color: var(--muted); }
+  .subscribe {
+    max-width: 1100px; margin: 32px auto 0; padding: 24px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 16px;
+  }
+  .subscribe h2 { font-size: 18px; margin-bottom: 4px; }
+  .subscribe p { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+  .sub-form { display: flex; gap: 10px; flex-wrap: wrap; }
+  .sub-form input, .sub-form select {
+    padding: 12px 14px; border-radius: 10px; background: var(--bg);
+    border: 1px solid var(--line); color: var(--text); font-size: 14px; outline: none;
+  }
+  .sub-form input:focus { border-color: var(--accent-2); }
+  .sub-form input[type=email] { flex: 1; min-width: 240px; }
+  .sub-form select { min-width: 150px; }
+  .sub-form button {
+    padding: 12px 22px; border-radius: 10px; border: none; cursor: pointer;
+    background: linear-gradient(135deg, #1f6feb, #238636); color: #fff; font-weight: 600; font-size: 14px;
+  }
+  .sub-form button:hover { filter: brightness(1.1); }
+  .msg { margin-top: 10px; font-size: 13px; }
+  .msg.ok { color: var(--ok); } .msg.err { color: var(--danger); }
+  .empty, .loading { text-align: center; padding: 48px; color: var(--muted); }
+  .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--line);
+    border-top-color: var(--accent-2); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  footer { max-width: 1100px; margin: 40px auto 0; padding: 0 24px; color: var(--muted); font-size: 12px; }
+  footer a { color: var(--accent-2); text-decoration: none; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">🛡️</div>
+      <div>
+        <h1>CVE Tracker</h1>
+        <div class="sub">Live vulnerabilities, scored by exploitability in the wild</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="search">
+      <span class="icon">🔍</span>
+      <input id="q" type="text" placeholder="Search CVE ID, vendor, keyword…" autocomplete="off">
+    </div>
+    <div class="filters">
+      <button class="chip active" data-filter="all">All</button>
+      <button class="chip" data-filter="kev">Exploited in the wild</button>
+      <button class="chip" data-filter="high">High score (80+)</button>
+    </div>
+  </div>
+
+  <div class="stats" id="stats">
+    <span>Loading…</span>
+  </div>
+
+  <div class="list" id="list">
+    <div class="loading"><span class="spinner"></span> Fetching CVE feed…</div>
+  </div>
+
+  <div class="subscribe">
+    <h2>Subscribe to alerts</h2>
+    <p>Get notified when new high-exploitability CVEs drop. No spam, just signal.</p>
+    <form class="sub-form" id="subForm">
+      <input type="email" id="email" placeholder="you@example.com" required>
+      <select id="minScore">
+        <option value="0">All CVEs</option>
+        <option value="40">Score 40+</option>
+        <option value="60" selected>Score 60+ (notable)</option>
+        <option value="80">Score 80+ (critical)</option>
+      </select>
+      <button type="submit">Subscribe</button>
+    </form>
+    <div class="msg" id="subMsg"></div>
+  </div>
+
+  <footer>
+    Data: <a href="https://nvd.nist.gov/" target="_blank">NVD</a> ·
+    <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank">CISA KEV</a>.
+    Refreshed hourly. Built with Cloudroom.
+  </footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let ALL = [];
+let filter = 'all';
+let timer;
+
+function scoreClass(s) { return s >= 80 ? 'score-high' : s >= 40 ? 'score-med' : 'score-low'; }
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function render(cves) {
+  const list = $('#list');
+  if (!cves.length) {
+    list.innerHTML = '<div class="empty">No CVEs match. Try a different search or filter.</div>';
+    return;
+  }
+  list.innerHTML = cves.map(c => `
+    <div class="card">
+      <div class="score-badge ${scoreClass(c.score)}">${c.score}</div>
+      <div class="cve-main">
+        <h3>${esc(c.description.length > 120 ? c.description.slice(0,120)+'…' : c.description)}</h3>
+        <div class="id">${esc(c.id)}</div>
+        <div class="meta">
+          <span class="tag sev sev-${c.severity || 'N/A'}">${c.severity || 'N/A'}</span>
+          ${c.exploited ? '<span class="tag kev">⚡ EXPLOITED</span>' : ''}
+          <span>📅 ${new Date(c.published).toLocaleDateString()}</span>
+          ${c.cvss ? `<span>CVSS: ${c.cvss}</span>` : ''}
+        </div>
+      </div>
+      <div class="actions">
+        <a href="https://nvd.nist.gov/vuln/detail/${c.id}" target="_blank">View on NVD →</a>
+      </div>
+    </div>
+  `).join('');
+}
+
+function applyFilter() {
+  let list = ALL;
+  if (filter === 'kev') list = list.filter(c => c.exploited);
+  if (filter === 'high') list = list.filter(c => c.score >= 80);
+  const term = $('#q').value.trim().toLowerCase();
+  if (term) {
+    list = list.filter(c =>
+      c.id.toLowerCase().includes(term) || c.description.toLowerCase().includes(term)
+    );
+  }
+  render(list.slice(0, 50));
+  const exploited = ALL.filter(c => c.exploited).length;
+  $('#stats').innerHTML = `<span><b>${ALL.length}</b> CVEs tracked</span>
+    <span><b>${exploited}</b> exploited in the wild</span>
+    <span>Updated ${new Date(STATE.updatedAt).toLocaleTimeString()}</span>`;
+}
+
+let STATE = { updatedAt: null };
+
+async function load() {
+  try {
+    const r = await fetch('/api/cves');
+    const j = await r.json();
+    ALL = j.cves || [];
+    STATE = { updatedAt: j.updatedAt };
+    applyFilter();
+  } catch (e) {
+    $('#list').innerHTML = '<div class="empty">Could not load data. Is the server running?</div>';
+  }
+}
+
+$('#q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(applyFilter, 200); });
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    filter = chip.dataset.filter;
+    applyFilter();
+  });
+});
+
+$('#subForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = $('#subMsg');
+  msg.className = 'msg';
+  msg.textContent = 'Subscribing…';
+  try {
+    const r = await fetch('/api/subscribe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: $('#email').value, minScore: $('#minScore').value })
+    });
+    const j = await r.json();
+    if (j.ok) { msg.className = 'msg ok'; msg.textContent = j.message; $('#subForm').reset(); }
+    else { msg.className = 'msg err'; msg.textContent = j.error; }
+  } catch { msg.className = 'msg err'; msg.textContent = 'Network error.'; }
+});
+
+load();
+setInterval(load, 5 * 60 * 1000);
+</script>
+</body>
+</html>
