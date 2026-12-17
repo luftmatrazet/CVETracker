@@ -3,3 +3,9 @@ node_modules/
 *.log
 .env*
 .DS_Store
+*.sh
+debug-frontend.html
+*_COMPLETE.md
+*_STATUS.md
+*_SUMMARY.md
+*_AUDIT.md
