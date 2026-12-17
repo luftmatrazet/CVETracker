@@ -639,6 +639,41 @@ function handleRequest(req, res) {
     return;
   }
 
+  // ── /api/cves/timeline/detail ─────────────────────────────
+  if (pathname === '/api/cves/timeline/detail' && req.method === 'GET') {
+    const startStr = url.searchParams.get('start');
+    const endStr = url.searchParams.get('end');
+    const filter = url.searchParams.get('filter') || '';
+    
+    if (!startStr) return res.writeHead(400).end(JSON.stringify({ error: 'start parameter required' }));
+    
+    const start = new Date(startStr);
+    const end = endStr ? new Date(endStr) : new Date(start.getTime() + 86400000);
+    
+    let cves = global.cveData.filter(c => {
+      const d = new Date(c.publishedDate);
+      return d >= start && d < end;
+    });
+    
+    if (filter === 'kev') cves = cves.filter(c => c.inKEV);
+    if (filter === 'high') cves = cves.filter(c => c.score?.score >= 50);
+    
+    // Sort by score descending, then by date
+    cves.sort((a, b) => {
+      const scoreA = a.score?.score || 0;
+      const scoreB = b.score?.score || 0;
+      if (scoreA !== scoreB) return scoreB - scoreA;
+      return new Date(b.publishedDate) - new Date(a.publishedDate);
+    });
+    
+    // Limit to 50 CVEs
+    cves = cves.slice(0, 50);
+    
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, cves, count: cves.length }));
+    return;
+  }
+
   // ── /api/profiles ──────────────────────────────────────────
   if (pathname.match(/^\/api\/profiles\/[^/]+$/) && req.method === 'GET') {
     const profileId = pathname.split('/api/profiles/')[1];

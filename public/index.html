@@ -406,6 +406,11 @@
       padding: 8px 12px; font-size: 12px; pointer-events: none;
       z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
     }
+    .timeline-chart .tooltip strong { color: var(--text); }
+    .timeline-chart .tooltip em { font-size: 11px; color: var(--accent); font-style: normal; }
+    #timelineDetail { display: none; margin-top: 20px; }
+    .detail-row { transition: background 0.15s; }
+    .detail-row:hover { background: var(--panel2); }
     .sbom-upload .text { font-size: 13px; color: var(--muted); }
 
     /* EPSS Arrow */
@@ -502,6 +507,7 @@
           </div>
         </div>
         <div id="timelineChart" class="timeline-chart"></div>
+        <div id="timelineDetail"></div>
       </div>
 
     <!-- Search & Filters -->
@@ -1261,14 +1267,38 @@
       // X-axis line
       svg += `<line class="axis-line" x1="${padding.left}" y1="${padding.top + chartHeight}" x2="${width - padding.right}" y2="${padding.top + chartHeight}" />`;
       
-      // Bars
+      // Bars with severity-based colors
       buckets.forEach((bucket, i) => {
         const barHeight = (bucket.count / maxCount) * chartHeight;
         const x = padding.left + i * (chartWidth / buckets.length) + 2;
         const y = padding.top + chartHeight - barHeight;
+        const intensity = bucket.count / maxCount;
         
-        svg += `<rect class="bar" x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" 
-                 data-count="${bucket.count}" data-label="${bucket.label}">
+        // Color gradient: green (low) → yellow → orange → red (high)
+        let color;
+        if (intensity < 0.3) {
+          // Green to yellow
+          const r = Math.round(34 + (234 - 34) * (intensity / 0.3));
+          const g = Math.round(197 + (196 - 197) * (intensity / 0.3));
+          color = `rgb(${r}, ${g}, 94)`;
+        } else if (intensity < 0.6) {
+          // Yellow to orange
+          const ratio = (intensity - 0.3) / 0.3;
+          const r = Math.round(234 + (249 - 234) * ratio);
+          const g = Math.round(196 + (115 - 196) * ratio);
+          color = `rgb(${r}, ${g}, 22)`;
+        } else {
+          // Orange to red
+          const ratio = (intensity - 0.6) / 0.4;
+          const r = 249;
+          const g = Math.round(115 - (115 - 59) * ratio);
+          const b = Math.round(22 - (22 - 61) * ratio);
+          color = `rgb(${r}, ${g}, ${b})`;
+        }
+        
+        svg += `<rect class="bar clickable" x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" 
+                 data-count="${bucket.count}" data-label="${bucket.label}" data-date="${bucket.date}" data-index="${i}" 
+                 fill="${color}" style="cursor:pointer;opacity:0.85" data-hover="1">
                  <title>${bucket.label}: ${bucket.count} CVEs</title>
                </rect>`;
         
@@ -1281,22 +1311,95 @@
       svg += '</svg>';
       container.innerHTML = svg;
       
-      // Add hover effects
+      // Store buckets for click handling
+      container._buckets = buckets;
+      container._range = currentTimelineRange;
+      
+      // Add hover and click effects
       container.querySelectorAll('.bar').forEach(bar => {
         bar.addEventListener('mouseenter', (e) => {
+          bar.style.opacity = '1';
           const rect = bar.getBoundingClientRect();
           const tooltip = document.createElement('div');
           tooltip.className = 'tooltip';
-          tooltip.innerHTML = `<strong>${bar.dataset.label}</strong><br>${bar.dataset.count} CVEs`;
+          tooltip.innerHTML = `<strong>${bar.dataset.label}</strong><br>${bar.dataset.count} CVEs<br><em style="font-size:11px">Click to view details</em>`;
           tooltip.style.left = rect.left + 'px';
-          tooltip.style.top = (rect.top - 50) + 'px';
+          tooltip.style.top = (rect.top - 60) + 'px';
           container.appendChild(tooltip);
           bar._tooltip = tooltip;
         });
+        
         bar.addEventListener('mouseleave', () => {
+          bar.style.opacity = '0.85';
           if (bar._tooltip) bar._tooltip.remove();
         });
+        
+        bar.addEventListener('click', () => {
+          if (bar._tooltip) bar._tooltip.remove();
+          loadTimelineDetail(bar.dataset.index);
+        });
       });
+    }
+
+    async function loadTimelineDetail(index) {
+      const container = document.getElementById('timelineChart');
+      const buckets = container._buckets;
+      const bucket = buckets[index];
+      
+      if (!bucket) return;
+      
+      // Calculate end date based on range
+      const range = container._range;
+      const start = new Date(bucket.date);
+      let end;
+      
+      if (range === '1d') {
+        end = new Date(start.getTime() + 3600000); // 1 hour
+      } else if (range === '7d') {
+        end = new Date(start.getTime() + 86400000); // 1 day
+      } else if (range === '30d') {
+        end = new Date(start.getTime() + 86400000); // 1 day
+      } else {
+        end = new Date(start.getTime() + 30 * 86400000); // 1 month
+      }
+      
+      // Show loading state
+      document.getElementById('timelineDetail').style.display = 'block';
+      document.getElementById('timelineDetail').innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">Loading...</div>';
+      
+      try {
+        const res = await fetch('/api/cves/timeline/detail?start=' + start.toISOString() + '&end=' + end.toISOString());
+        const data = await res.json();
+        
+        if (data.cves && data.cves.length > 0) {
+          document.getElementById('timelineDetail').innerHTML = 
+            '<div style="margin-bottom:12px;font-size:13px;color:var(--muted)">' + 
+            '<strong style="color:var(--text)">' + bucket.label + '</strong> • ' + data.count + ' CVEs • ' +
+            '<button class="close-detail" onclick="document.getElementById(\'timelineDetail\').style.display=\'none\'" style="float:right;background:var(--panel2);border:1px solid var(--border);color:var(--muted);padding:4px 12px;border-radius:6px;cursor:pointer;font-size:12px">Close</button>' +
+            '</div>' +
+            data.cves.map(cve => {
+              const sev = cve.score >= 90 ? 'Critical' : cve.score >= 70 ? 'High' : cve.score >= 40 ? 'Medium' : 'Low';
+              const sevClass = {Critical: 'sev-critical', High: 'sev-high', Medium: 'sev-medium', Low: 'sev-low'}[sev];
+              
+              return `
+                <div class="detail-row" onclick="window.location.href='/?q=${cve.id}'" style="padding:12px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;gap:12px;align-items:start">
+                  <span class="sev-badge ${sevClass}" style="flex-shrink:0">${sev}</span>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-weight:600;color:var(--text);margin-bottom:4px">${cve.id}</div>
+                    <div style="font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${cve.title || cve.description?.substring(0, 100) || 'No description'}</div>
+                    <div style="font-size:12px;color:var(--muted);margin-top:4px">Score: ${cve.score || 'N/A'} • Published: ${new Date(cve.publishedDate).toLocaleDateString()} ${cve.inKEV ? '• <span style="color:var(--accent)">KEV</span>' : ''}</div>
+                  </div>
+                </div>
+              `;
+            }).join('');
+        } else {
+          document.getElementById('timelineDetail').innerHTML = 
+            '<div style="text-align:center;padding:40px;color:var(--muted)">No CVEs found for this period</div>';
+        }
+      } catch (e) {
+        document.getElementById('timelineDetail').innerHTML = 
+          '<div style="text-align:center;padding:40px;color:var(--muted)">Failed to load details</div>';
+      }
     }
 
     init();
