@@ -70,6 +70,7 @@ global.profiles = {};
 global.subscriptions = {};
 global.lastNotified = {}; // { subId: timestamp }
 global.config = {}; // Server configuration
+const ANON_PROFILE_ID = 'anonymous';
 
 // ── Helpers ─────────────────────────────────────────────────────
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -126,7 +127,9 @@ function parseCookie(req) {
 
 function getProfileId(req) {
   const fullCookie = parseCookie(req);
-  return fullCookie ? fullCookie.split('.')[0] : null;
+  const id = fullCookie ? fullCookie.split('.')[0] : null;
+  // If no profile cookie, fall back to anonymous profile
+  return id || ANON_PROFILE_ID;
 }
 
 function setCookie(res, name, value) {
@@ -143,6 +146,15 @@ function loadProfiles() {
     global.profiles = data.profiles || {};
     global.subscriptions = data.subscriptions || {};
   } catch {}
+  // Ensure anonymous profile exists for anonymous access
+  if (!global.profiles[ANON_PROFILE_ID]) {
+    global.profiles[ANON_PROFILE_ID] = {
+      id: ANON_PROFILE_ID, name: 'Anonymous', createdAt: new Date().toISOString(),
+      notifications: []
+    };
+    if (!global.subscriptions[ANON_PROFILE_ID]) global.subscriptions[ANON_PROFILE_ID] = {};
+    saveProfiles();
+  }
 }
 
 function saveProfiles() {
