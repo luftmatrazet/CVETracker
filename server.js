@@ -572,6 +572,15 @@ function handleRequest(req, res) {
   }
 
   // ── /api/profiles ──────────────────────────────────────────
+  if (pathname.match(/^\/api\/profiles\/[^/]+$/) && req.method === 'GET') {
+    const profileId = pathname.split('/api/profiles/')[1];
+    const profile = global.profiles[profileId];
+    if (!profile) return res.writeHead(404).end(JSON.stringify({ error: 'Profile not found' }));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, profile }));
+    return;
+  }
+
   if (pathname === '/api/profiles' && req.method === 'POST') {
     let body = '';
     req.on('data', c => { body += c; });
@@ -699,7 +708,16 @@ function handleRequest(req, res) {
     return;
   }
 
-  // ── /api/notifications (add notification target) ───────────
+  // ── /api/notifications (list + add notification target) ────
+  if (pathname === '/api/notifications' && req.method === 'GET') {
+    const profileId = getProfileId(req);
+    const profile = global.profiles[profileId];
+    if (!profile) return res.writeHead(404).end(JSON.stringify({ error: 'Profile not found' }));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, notifications: profile.notifications || [] }));
+    return;
+  }
+
   if (pathname === '/api/notifications' && req.method === 'POST') {
     let body = '';
     req.on('data', c => body += c);
