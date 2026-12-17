@@ -699,8 +699,8 @@
           const isHighlighted = c.inKEV && c.score?.internetFacing?.isInternetFacing;
           const date = c.publishedDate ? new Date(c.publishedDate).toLocaleDateString() : '';
           return `
-          <div class="kev-item ${isHighlighted ? 'highlighted' : ''}" onclick="searchCve('${c.id}')">
-            <div class="kev-id">${esc(c.id)}</div>
+          <div class="kev-item ${isHighlighted ? 'highlighted' : ''}" onclick="searchCve('${c.id}')" title="Click to search">
+            <div class="kev-id">${esc(c.id)} <span style="float:right;font-size:10px;color:var(--accent)">→</span></div>
             <div style="font-size:11px;margin-top:4px;color:var(--muted)">
               ${esc((c.title || '').substring(0, 50))}${(c.title || '').length > 50 ? '…' : ''}
             </div>
@@ -715,6 +715,10 @@
     function searchCve(cveId) {
       document.getElementById('searchInput').value = cveId;
       doSearch();
+      // Scroll to CVE list
+      setTimeout(() => {
+        document.getElementById('cveList').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 300);
     }
 
     async function loadCves() {
