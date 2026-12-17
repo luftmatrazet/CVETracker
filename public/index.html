@@ -453,14 +453,14 @@
     </div>
 
     <!-- SBOM Upload -->
-    <div class="sidebar-card">
-      <h3>📦 Upload SBOM</h3>
+    <div class="sidebar-card" style="border:1px solid var(--accent)">
+      <h3 style="color:var(--accent)">📦 SBOM Vulnerability Scanner</h3>
       <div class="sbom-upload" id="sbomUpload" onclick="document.getElementById('sbomFile').click()">
         <div class="icon">📄</div>
         <div class="text">Drop CycloneDX SBOM here<br>or click to browse</div>
         <input type="file" id="sbomFile" accept=".json,.xml" style="display:none" onchange="uploadSBOM()">
       </div>
-      <div id="sbomStatus" style="margin-top:10px;font-size:12px;color:var(--muted)"></div>
+      <div id="sbomStatus" style="margin-top:12px;font-size:12px;color:var(--muted);max-height:500px;overflow-y:auto"></div>
     </div>
 
     <!-- EPSS Legend -->
@@ -717,11 +717,35 @@
         if (data.ok) {
           const components = data.filters?.components?.length || 0;
           const matched = data.matchedCves?.length || 0;
+          
+          // Build detailed SBOM results
           sbomStatus.innerHTML = `
-            <div style="color:var(--green)">✓ Processed ${components} components</div>
-            <div style="font-size:11px;margin-top:4px">Matched ${matched} CVEs</div>
-            ${data.matchedCves?.slice(0, 3).map(m => `<div style="font-size:11px">• ${esc(m.cveId)} (score: ${m.score?.score}/100 ${esc(m.severity || '')})</div>`).join('')}
+            <div style="color:var(--green);font-weight:600">✓ Processed ${components} components</div>
+            <div style="margin-top:8px;font-size:12px">Found ${matched} matching CVEs</div>
+            <div style="margin-top:12px;max-height:400px;overflow-y:auto">
+              ${data.matchedCves?.slice(0, 10).map(m => `
+                <div class="cve-item" style="padding:8px;margin-bottom:8px;cursor:pointer;border:1px solid var(--border);border-radius:6px" onclick="location.href='/?search=${esc(m.cveId)}'">
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <strong style="color:var(--text)">${esc(m.cveId)}</strong>
+                    <span class="score-badge ${m.severity || 'low'}" style="padding:2px 8px;border-radius:4px;font-size:10px">${m.score?.score || 0}/100</span>
+                  </div>
+                  <div style="font-size:11px;color:var(--muted);margin-top:4px">
+                    ${esc(m.component)} ${esc(m.version)} • ${esc(m.severity || 'unknown')} severity
+                    ${m.inKEV ? '• <span style="color:var(--red)">⚠ KEV</span>' : ''}
+                  </div>
+                  <div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4">
+                    ${esc(m.description?.substring(0, 120) || '')}${m.description && m.description.length > 120 ? '...' : ''}
+                  </div>
+                  <div style="font-size:10px;color:var(--muted);margin-top:4px">
+                    ${m.score?.reasons?.slice(0, 2).join(' • ') || ''}
+                  </div>
+                </div>
+              `).join('')}
+              ${matched > 10 ? `<div style="text-align:center;padding:8px;color:var(--muted);font-size:11px">+ ${matched - 10} more CVEs...</div>` : ''}
+            </div>
+            ${matched > 0 ? '<button class="btn" style="width:100%;margin-top:12px" onclick="location.href=\'/?filter=internet\'">View All Matched CVEs →</button>' : ''}
           `;
+          
           toast(`SBOM: ${components} components, ${matched} CVEs matched`, 'success');
         } else {
           sbomStatus.innerHTML = `<div style="color:var(--red)">✗ ${esc(data.error || 'Upload failed')}</div>`;
