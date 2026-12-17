@@ -1223,7 +1223,8 @@
 
     async function loadTimeline() {
       try {
-        const data = await api('/api/cves/timeline?range=' + currentTimelineRange);
+        const res = await fetch('/api/cves/timeline?range=' + currentTimelineRange);
+        const data = await res.json();
         renderTimeline(data.buckets);
       } catch (e) {
         document.getElementById('timelineChart').innerHTML = 
