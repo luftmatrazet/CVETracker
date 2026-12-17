@@ -720,7 +720,7 @@
           sbomStatus.innerHTML = `
             <div style="color:var(--green)">✓ Processed ${components} components</div>
             <div style="font-size:11px;margin-top:4px">Matched ${matched} CVEs</div>
-            ${data.matchedCves?.slice(0, 3).map(m => `<div style="font-size:11px">• ${esc(m.id)} (score: ${m.score})</div>`).join('')}
+            ${data.matchedCves?.slice(0, 3).map(m => `<div style="font-size:11px">• ${esc(m.cveId)} (score: ${m.score?.score}/100 ${esc(m.severity || '')})</div>`).join('')}
           `;
           toast(`SBOM: ${components} components, ${matched} CVEs matched`, 'success');
         } else {
