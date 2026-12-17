@@ -545,13 +545,14 @@ function handleRequest(req, res) {
     if (filter === 'kev') cves = cves.filter(c => c.inKEV);
     if (filter === 'high') cves = cves.filter(c => c.score?.score >= 50);
     if (filter === 'internet') cves = cves.filter(c => c.score?.internetFacing?.isInternetFacing);
+    // Filter by search query first
     if (q) cves = cves.filter(c =>
       c.id.toLowerCase().includes(q) ||
       (c.title || '').toLowerCase().includes(q) ||
       (c.description || '').toLowerCase().includes(q));
 
-    // Filter by profile subscriptions
-    if (profileId && global.subscriptions[profileId]) {
+    // Then filter by subscriptions (if no search query)
+    if (!q && profileId && global.subscriptions[profileId]) {
       const subs = Object.values(global.subscriptions[profileId]);
       if (subs.length) {
         cves = cves.filter(c => subs.some(s => matchSub(c, s)));
