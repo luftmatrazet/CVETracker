@@ -365,6 +365,10 @@
         <a href="/" class="navbar-link active">Dashboard</a>
         <a href="/api/stats" class="navbar-link">Stats</a>
         <div class="navbar-spacer"></div>
+        <label class="navbar-btn" for="sbomFile" style="cursor:pointer">
+          <span class="btn-icon">📦</span>
+          <span>Scan SBOM</span>
+        </label>
         <button class="navbar-btn" onclick="openProfileModal()">
           <span class="btn-icon">👤</span>
           <span id="profileBadge">Create Profile</span>
@@ -377,18 +381,11 @@
   <div class="app-layout">
     <!-- Search & Filters -->
     <main class="main-content">
-
-    <!-- SBOM Upload - Prominent at Top -->
-    <div class="card" style="border:2px solid var(--accent);background:linear-gradient(135deg, rgba(255,107,107,0.05) 0%, rgba(100,150,255,0.05) 100%)">
-      <h2 style="margin-bottom:12px">📦 SBOM Vulnerability Scanner</h2>
-      <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Upload a CycloneDX SBOM to scan for known vulnerabilities</p>
-      <div class="sbom-upload" id="sbomUpload" onclick="document.getElementById('sbomFile').click()">
-        <div class="icon" style="font-size:36px">📄</div>
-        <div class="text">Drop CycloneDX SBOM here<br>or click to browse</div>
-        <input type="file" id="sbomFile" accept=".json,.xml" style="display:none" onchange="uploadSBOM()">
-      </div>
-      <div id="sbomStatus" style="margin-top:12px;font-size:12px;color:var(--muted);max-height:600px;overflow-y:auto"></div>
-    </div>
+      
+      <!-- Hidden SBOM File Input -->
+      <input type="file" id="sbomFile" accept=".json" style="display:none">
+      <div id="sbomStatus"></div>
+      <div id="sbomResults"></div>
 
     <!-- Search & Filters -->
     <div class="card">
@@ -721,6 +718,12 @@
           const components = data.filters?.components?.length || 0;
           const matched = data.matchedCves?.length || 0;
           
+          // Store for modal view
+          window.globalSBOMData = {
+            matchedCves: data.matchedCves || [],
+            components: components
+          };
+          
           // Build detailed SBOM results
           sbomStatus.innerHTML = `
             <div style="color:var(--green);font-weight:600">✓ Processed ${components} components</div>
@@ -746,7 +749,7 @@
               `).join('')}
               ${matched > 10 ? `<div style="text-align:center;padding:8px;color:var(--muted);font-size:11px">+ ${matched - 10} more CVEs...</div>` : ''}
             </div>
-            ${matched > 0 ? `<button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="showAllSBOMResults(${JSON.stringify(data.matchedCves)})">View All ${matched} Matched CVEs →</button>` : ''}
+            ${matched > 0 ? `<button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="showAllSBOMResults()">View All ${matched} Matched CVEs →</button>` : ''}
           `;
           
           toast(`SBOM: ${components} components, ${matched} CVEs matched`, 'success');
@@ -759,7 +762,8 @@
     }
 
     // ── SBOM Results Display ─────────────────────────────────
-    function showAllSBOMResults(matchedCves) {
+    function showAllSBOMResults() {
+      const data = window.globalSBOMData || { matchedCves: [], components: 0 };
       const modal = document.createElement('div');
       modal.className = 'modal-overlay open';
       modal.style.zIndex = '9999';
@@ -767,14 +771,14 @@
       modal.innerHTML = `
         <div class="modal-card" style="max-width:900px;max-height:80vh;overflow-y:auto">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
-            <h2 style="margin:0">📦 SBOM Scan Results (${matchedCves.length} CVEs)</h2>
+            <h2 style="margin:0">📦 SBOM Scan Results (${data.matchedCves.length} CVEs)</h2>
             <button class="btn-icon" onclick="this.closest('.modal-overlay').remove()">✕</button>
           </div>
           <div style="margin-bottom:16px;padding:12px;background:var(--card);border-radius:8px;border:1px solid var(--border)">
-            <strong>Components Scanned:</strong> ${matchedCves.length} vulnerable components found
+            <strong>Components Scanned:</strong> ${data.components} components, ${data.matchedCves.length} vulnerable found
           </div>
-          ${matchedCves.map(m => `
-            <div class="cve-item" style="margin-bottom:12px;cursor:pointer" onclick="location.href='/?search=${esc(m.cveId)}'">
+          ${data.matchedCves.map(m => `
+            <div class="cve-item" style="margin-bottom:12px;cursor:pointer;padding:12px;border:1px solid var(--border);border-radius:8px" onclick="location.href='/?search=${esc(m.cveId)}'">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
                 <div>
                   <strong style="font-size:14px;color:var(--text)">${esc(m.cveId)}</strong>
