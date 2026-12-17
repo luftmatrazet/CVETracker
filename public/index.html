@@ -635,7 +635,7 @@
             <div style="font-size:11px;margin-top:4px;color:var(--muted)">
               ${esc((c.title || '').substring(0, 50))}${(c.title || '').length > 50 ? '…' : ''}
             </div>
-            <div class="kev-date">${date} • Score: ${c.score?.total || 0}</div>
+            <div class="kev-date">${date} • Score: ${c.score || 0}</div>
           </div>`;
         }).join('');
       } catch (err) {
