@@ -378,6 +378,18 @@
     <!-- Search & Filters -->
     <main class="main-content">
 
+    <!-- SBOM Upload - Prominent at Top -->
+    <div class="card" style="border:2px solid var(--accent);background:linear-gradient(135deg, rgba(255,107,107,0.05) 0%, rgba(100,150,255,0.05) 100%)">
+      <h2 style="margin-bottom:12px">📦 SBOM Vulnerability Scanner</h2>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Upload a CycloneDX SBOM to scan for known vulnerabilities</p>
+      <div class="sbom-upload" id="sbomUpload" onclick="document.getElementById('sbomFile').click()">
+        <div class="icon" style="font-size:36px">📄</div>
+        <div class="text">Drop CycloneDX SBOM here<br>or click to browse</div>
+        <input type="file" id="sbomFile" accept=".json,.xml" style="display:none" onchange="uploadSBOM()">
+      </div>
+      <div id="sbomStatus" style="margin-top:12px;font-size:12px;color:var(--muted);max-height:600px;overflow-y:auto"></div>
+    </div>
+
     <!-- Search & Filters -->
     <div class="card">
       <div class="search-row">
@@ -452,16 +464,7 @@
       </div>
     </div>
 
-    <!-- SBOM Upload -->
-    <div class="sidebar-card" style="border:1px solid var(--accent)">
-      <h3 style="color:var(--accent)">📦 SBOM Vulnerability Scanner</h3>
-      <div class="sbom-upload" id="sbomUpload" onclick="document.getElementById('sbomFile').click()">
-        <div class="icon">📄</div>
-        <div class="text">Drop CycloneDX SBOM here<br>or click to browse</div>
-        <input type="file" id="sbomFile" accept=".json,.xml" style="display:none" onchange="uploadSBOM()">
-      </div>
-      <div id="sbomStatus" style="margin-top:12px;font-size:12px;color:var(--muted);max-height:500px;overflow-y:auto"></div>
-    </div>
+
 
     <!-- EPSS Legend -->
     <div class="sidebar-card">
@@ -743,7 +746,7 @@
               `).join('')}
               ${matched > 10 ? `<div style="text-align:center;padding:8px;color:var(--muted);font-size:11px">+ ${matched - 10} more CVEs...</div>` : ''}
             </div>
-            ${matched > 0 ? '<button class="btn" style="width:100%;margin-top:12px" onclick="location.href=\'/?filter=internet\'">View All Matched CVEs →</button>' : ''}
+            ${matched > 0 ? `<button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="showAllSBOMResults(${JSON.stringify(data.matchedCves)})">View All ${matched} Matched CVEs →</button>` : ''}
           `;
           
           toast(`SBOM: ${components} components, ${matched} CVEs matched`, 'success');
@@ -753,6 +756,57 @@
       } catch (err) {
         sbomStatus.innerHTML = '<div style="color:var(--red)">✗ Network error: ' + esc(err.message) + '</div>';
       }
+    }
+
+    // ── SBOM Results Display ─────────────────────────────────
+    function showAllSBOMResults(matchedCves) {
+      const modal = document.createElement('div');
+      modal.className = 'modal-overlay open';
+      modal.style.zIndex = '9999';
+      
+      modal.innerHTML = `
+        <div class="modal-card" style="max-width:900px;max-height:80vh;overflow-y:auto">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+            <h2 style="margin:0">📦 SBOM Scan Results (${matchedCves.length} CVEs)</h2>
+            <button class="btn-icon" onclick="this.closest('.modal-overlay').remove()">✕</button>
+          </div>
+          <div style="margin-bottom:16px;padding:12px;background:var(--card);border-radius:8px;border:1px solid var(--border)">
+            <strong>Components Scanned:</strong> ${matchedCves.length} vulnerable components found
+          </div>
+          ${matchedCves.map(m => `
+            <div class="cve-item" style="margin-bottom:12px;cursor:pointer" onclick="location.href='/?search=${esc(m.cveId)}'">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+                <div>
+                  <strong style="font-size:14px;color:var(--text)">${esc(m.cveId)}</strong>
+                  ${m.inKEV ? '<span style="color:var(--red);margin-left:8px;font-weight:600">⚠ KEV</span>' : ''}
+                </div>
+                <span class="score-badge ${m.severity || 'low'}" style="font-size:12px;padding:4px 10px">${m.score?.score || 0}/100</span>
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:6px">
+                <strong>${esc(m.component)} ${esc(m.version)}</strong> • ${esc(m.severity || 'unknown')} severity
+                ${m.epss ? `• EPSS: ${(m.epss * 100).toFixed(1)}%` : ''}
+              </div>
+              <div style="font-size:12px;color:var(--text);line-height:1.5;margin-bottom:8px">
+                ${esc(m.description?.substring(0, 200) || '')}${m.description && m.description.length > 200 ? '...' : ''}
+              </div>
+              ${m.score?.reasons?.length ? `
+                <div style="font-size:11px;color:var(--muted);margin-top:8px;padding:8px;background:var(--card);border-radius:6px">
+                  <strong>Score Factors:</strong> ${m.score.reasons.join(' • ')}
+                </div>
+              ` : ''}
+              ${m.score?.internetFacing ? `
+                <div style="font-size:11px;color:var(--red);margin-top:4px">
+                  🌐 Internet-facing (${m.score.internetFacing.confidence} confidence)
+                </div>
+              ` : ''}
+            </div>
+          `).join('')}
+          <div style="margin-top:20px;text-align:center">
+            <button class="btn" onclick="this.closest('.modal-overlay').remove()">Close</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
     }
 
     // ── Search & Filters ─────────────────────────────────────
