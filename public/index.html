@@ -233,6 +233,60 @@
     .modal .form-group { margin-bottom: 14px; }
     .modal label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 
+    /* SBOM Drop Zone */
+    .drop-zone {
+      border: 2px dashed var(--accent);
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      background: rgba(99, 102, 241, 0.05);
+      margin-bottom: 20px;
+    }
+    .drop-zone:hover {
+      background: rgba(99, 102, 241, 0.1);
+      border-color: var(--accent2);
+    }
+    .drop-zone.drag-over {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: var(--accent);
+      border-style: solid;
+      transform: scale(1.02);
+    }
+    .drop-zone-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      opacity: 0.7;
+    }
+    .drop-zone-text {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .drop-zone-hint {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .file-info {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 16px;
+      display: none;
+    }
+    .file-info.show { display: block; }
+    .file-name {
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .file-size {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
     /* Toast */
     .toast {
       position: fixed; bottom: 24px; right: 24px; padding: 12px 20px;
@@ -365,7 +419,7 @@
         <a href="/" class="navbar-link active">Dashboard</a>
         <a href="/api/stats" class="navbar-link">Stats</a>
         <div class="navbar-spacer"></div>
-        <label class="navbar-btn" for="sbomFile" style="cursor:pointer">
+        <label class="navbar-btn" onclick="openSBOMModal()" style="cursor:pointer">
           <span class="btn-icon">📦</span>
           <span>Scan SBOM</span>
         </label>
@@ -489,6 +543,34 @@
       <div style="display:flex;gap:10px;margin-top:8px">
         <button class="btn btn-primary" style="flex:1" onclick="submitProfile()">Save</button>
         <button class="btn btn-outline" onclick="closeProfileModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SBOM Upload Modal -->
+  <div class="modal-overlay" id="sbomModal">
+    <div class="modal" style="max-width: 520px;">
+      <h3>📦 SBOM Vulnerability Scanner</h3>
+      <p style="color: var(--muted); font-size: 13px; margin-bottom: 20px;">
+        Upload a CycloneDX SBOM to scan for known vulnerabilities in your dependencies.
+      </p>
+      
+      <div class="drop-zone" id="sbomDropZone" onclick="document.getElementById('sbomFile').click()">
+        <div class="drop-zone-icon">📄</div>
+        <div class="drop-zone-text">Drop SBOM file here</div>
+        <div class="drop-zone-hint">or click to browse • CycloneDX JSON (.json)</div>
+      </div>
+      
+      <div class="file-info" id="sbomFileInfo">
+        <div class="file-name" id="sbomFileName"></div>
+        <div class="file-size" id="sbomFileSize"></div>
+      </div>
+      
+      <div style="display:flex;gap:10px;margin-top:16px">
+        <button class="btn btn-outline" style="flex:1" onclick="closeSBOMModal()">Cancel</button>
+        <button class="btn btn-primary" style="flex:1" id="sbomScanBtn" onclick="uploadSBOMFile()" disabled>
+          Scan for Vulnerabilities
+        </button>
       </div>
     </div>
   </div>
@@ -831,6 +913,84 @@
     }
     function closeProfileModal() {
       document.getElementById('profileModal').classList.remove('open');
+    }
+
+    // ── SBOM Modal ──────────────────────────────────────────
+    function openSBOMModal() {
+      document.getElementById('sbomModal').classList.add('open');
+      // Reset state
+      document.getElementById('sbomFileInfo').classList.remove('show');
+      document.getElementById('sbomFileName').textContent = '';
+      document.getElementById('sbomFileSize').textContent = '';
+      document.getElementById('sbomScanBtn').disabled = true;
+      document.getElementById('sbomFile').value = '';
+      
+      // Setup drag and drop
+      const dropZone = document.getElementById('sbomDropZone');
+      
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+      });
+      
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('drag-over');
+      });
+      
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+          handleSBOMFileSelect(files[0]);
+        }
+      });
+    }
+    
+    function closeSBOMModal() {
+      document.getElementById('sbomModal').classList.remove('open');
+    }
+    
+    function handleSBOMFileSelect(file) {
+      if (!file) return;
+      
+      // Validate file type
+      if (!file.name.endsWith('.json')) {
+        toast('Please select a JSON file', 'error');
+        return;
+      }
+      
+      // Show file info
+      document.getElementById('sbomFileName').textContent = file.name;
+      document.getElementById('sbomFileSize').textContent = formatBytes(file.size);
+      document.getElementById('sbomFileInfo').classList.add('show');
+      document.getElementById('sbomScanBtn').disabled = false;
+      
+      // Store file reference
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(file);
+      document.getElementById('sbomFile').files = dataTransfer.files;
+    }
+    
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 Bytes';
+      const k = 1024;
+      const sizes = ['Bytes', 'KB', 'MB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+    }
+    
+    function uploadSBOMFile() {
+      const fileInput = document.getElementById('sbomFile');
+      if (!fileInput.files[0]) {
+        toast('No file selected', 'error');
+        return;
+      }
+      
+      // Use the existing uploadSBOM function but from modal
+      uploadSBOM({ target: { files: fileInput.files } });
+      closeSBOMModal();
     }
 
     async function submitProfile() {
