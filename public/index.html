@@ -1,277 +1,930 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CVE Tracker — Exploitability in the Wild</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg: #0b0e14;
-    --panel: #141a24;
-    --panel-2: #1a2230;
-    --line: #232c3d;
-    --text: #e6edf3;
-    --muted: #8b96a7;
-    --accent: #3fb950;
-    --accent-2: #58a6ff;
-    --danger: #f85149;
-    --warn: #d29922;
-    --ok: #3fb950;
-    --mono: 'JetBrains Mono', monospace;
-    --sans: 'Inter', system-ui, sans-serif;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    background: radial-gradient(1200px 600px at 20% -10%, rgba(56,139,253,.08), transparent),
-                var(--bg);
-    color: var(--text); font-family: var(--sans); min-height: 100vh; padding: 0 0 60px;
-  }
-  header {
-    max-width: 1100px; margin: 0 auto; padding: 40px 24px 20px;
-  }
-  .brand { display: flex; align-items: center; gap: 14px; }
-  .logo {
-    width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center;
-    background: linear-gradient(135deg, #1f6feb, #3fb950); font-size: 22px;
-    box-shadow: 0 0 24px rgba(56,139,253,.35);
-  }
-  h1 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
-  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
-  .toolbar {
-    max-width: 1100px; margin: 0 auto; padding: 0 24px;
-    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
-  }
-  .search {
-    flex: 1; min-width: 280px; position: relative;
-  }
-  .search input {
-    width: 100%; padding: 14px 16px 14px 44px; border-radius: 12px;
-    background: var(--panel); border: 1px solid var(--line); color: var(--text);
-    font-size: 15px; outline: none; transition: border-color .15s;
-  }
-  .search input:focus { border-color: var(--accent-2); }
-  .search input::placeholder { color: var(--muted); }
-  .search .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-  .filters { display: flex; gap: 8px; }
-  .chip {
-    padding: 10px 14px; border-radius: 10px; background: var(--panel);
-    border: 1px solid var(--line); color: var(--muted); cursor: pointer;
-    font-size: 13px; font-weight: 500; transition: all .15s;
-  }
-  .chip:hover { color: var(--text); }
-  .chip.active { background: rgba(56,139,253,.15); border-color: var(--accent-2); color: var(--accent-2); }
-  .stats {
-    max-width: 1100px; margin: 18px auto 0; padding: 0 24px;
-    display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted);
-  }
-  .stats b { color: var(--text); }
-  .list { max-width: 1100px; margin: 20px auto 0; padding: 0 24px; display: grid; gap: 12px; }
-  .card {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-    padding: 16px 18px; display: grid; grid-template-columns: 64px 1fr auto; gap: 16px;
-    align-items: center; transition: border-color .15s, transform .1s;
-  }
-  .card:hover { border-color: #30405c; transform: translateY(-1px); }
-  .score-badge {
-    width: 64px; height: 64px; border-radius: 12px; display: grid; place-items: center;
-    font-family: var(--mono); font-weight: 700; font-size: 20px;
-    background: var(--panel-2); border: 1px solid var(--line);
-  }
-  .score-high { color: var(--danger); border-color: rgba(248,81,73,.4); background: rgba(248,81,73,.08); }
-  .score-med  { color: var(--warn); border-color: rgba(210,153,34,.4); background: rgba(210,153,34,.08); }
-  .score-low  { color: var(--ok); border-color: rgba(63,185,80,.4); background: rgba(63,185,80,.08); }
-  .cve-main h3 { font-size: 15px; font-weight: 600; }
-  .cve-main .id { font-family: var(--mono); font-size: 12px; color: var(--accent-2); margin-top: 2px; }
-  .cve-main .meta { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; }
-  .tag {
-    font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600;
-    background: var(--panel-2); border: 1px solid var(--line);
-  }
-  .tag.kev { color: var(--danger); border-color: rgba(248,81,73,.4); background: rgba(248,81,73,.1); }
-  .actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
-  .actions a { color: var(--accent-2); font-size: 12px; text-decoration: none; }
-  .actions a:hover { text-decoration: underline; }
-  .sev { font-family: var(--mono); font-size: 11px; font-weight: 700; }
-  .sev-CRITICAL { color: var(--danger); } .sev-HIGH { color: #ff7b72; }
-  .sev-MEDIUM { color: var(--warn); } .sev-LOW { color: var(--ok); } .sev-NA, .sev-N/A { color: var(--muted); }
-  .subscribe {
-    max-width: 1100px; margin: 32px auto 0; padding: 24px; background: var(--panel);
-    border: 1px solid var(--line); border-radius: 16px;
-  }
-  .subscribe h2 { font-size: 18px; margin-bottom: 4px; }
-  .subscribe p { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
-  .sub-form { display: flex; gap: 10px; flex-wrap: wrap; }
-  .sub-form input, .sub-form select {
-    padding: 12px 14px; border-radius: 10px; background: var(--bg);
-    border: 1px solid var(--line); color: var(--text); font-size: 14px; outline: none;
-  }
-  .sub-form input:focus { border-color: var(--accent-2); }
-  .sub-form input[type=email] { flex: 1; min-width: 240px; }
-  .sub-form select { min-width: 150px; }
-  .sub-form button {
-    padding: 12px 22px; border-radius: 10px; border: none; cursor: pointer;
-    background: linear-gradient(135deg, #1f6feb, #238636); color: #fff; font-weight: 600; font-size: 14px;
-  }
-  .sub-form button:hover { filter: brightness(1.1); }
-  .msg { margin-top: 10px; font-size: 13px; }
-  .msg.ok { color: var(--ok); } .msg.err { color: var(--danger); }
-  .empty, .loading { text-align: center; padding: 48px; color: var(--muted); }
-  .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--line);
-    border-top-color: var(--accent-2); border-radius: 50%; animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  footer { max-width: 1100px; margin: 40px auto 0; padding: 0 24px; color: var(--muted); font-size: 12px; }
-  footer a { color: var(--accent-2); text-decoration: none; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CVE Tracker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f1117; --surface: #1a1d27; --surface2: #222633;
+      --border: #2d3344; --text: #e2e8f0; --muted: #94a3b8;
+      --accent: #6366f1; --accent2: #818cf8;
+      --red: #ef4444; --orange: #f59e0b; --green: #10b981;
+      --radius: 12px;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+    }
+    .app-layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 24px;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px 16px;
+      min-height: calc(100vh - 56px);
+    }
+    @media (max-width: 1024px) {
+      .app-layout {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: static;
+        max-height: none;
+      }
+    }
+    .main-content { min-width: 0; }
+    .sidebar {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow-y: auto;
+    }
+
+    /* Navigation Bar */
+    .navbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(10px);
+    }
+    .navbar-content {
+      display: flex;
+      align-items: center;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 16px;
+      height: 56px;
+    }
+    .navbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 18px;
+      margin-right: 32px;
+    }
+    .logo-icon {
+      font-size: 24px;
+    }
+    .navbar-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex: 1;
+    }
+    .navbar-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      transition: color 0.2s;
+      position: relative;
+    }
+    .navbar-link:hover,
+    .navbar-link.active {
+      color: var(--accent);
+    }
+    .navbar-link.active::after {
+      content: '';
+      position: absolute;
+      bottom: -20px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--accent);
+    }
+    .navbar-spacer {
+      flex: 1;
+    }
+    .navbar-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 8px 16px;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .navbar-btn:hover {
+      border-color: var(--accent);
+      background: rgba(99, 102, 241, 0.1);
+    }
+    .btn-icon {
+      font-size: 16px;
+    }
+
+    /* Header */
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+    .header h1 { font-size: 24px; font-weight: 700; }
+    .header h1 span { color: var(--accent); }
+    .profile-badge {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 20px; padding: 6px 14px; font-size: 13px;
+      display: flex; align-items: center; gap: 6px; cursor: pointer;
+    }
+    .profile-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .profile-badge.no-profile { border-color: var(--red); color: var(--muted); }
+
+    /* Cards */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px; margin-bottom: 16px;
+    }
+    .card h2 { font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .card h2 .icon { font-size: 18px; }
+
+    /* Inputs */
+    input, select, textarea {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 14px; color: var(--text);
+      font-size: 14px; width: 100%; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    input::placeholder { color: var(--muted); }
+
+    /* Buttons */
+    .btn {
+      padding: 10px 18px; border-radius: 8px; border: none;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: var(--red); color: white; }
+    .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+    /* Search */
+    .search-row { display: flex; gap: 10px; margin-bottom: 16px; }
+    .search-row input { flex: 1; }
+    .filter-chips { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .chip {
+      padding: 6px 14px; border-radius: 20px; font-size: 13px;
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--muted); cursor: pointer; transition: all 0.2s;
+    }
+    .chip.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+    /* CVE Cards */
+    .cve-list { display: flex; flex-direction: column; gap: 12px; }
+    .cve-item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .cve-header {
+      padding: 14px 16px; cursor: pointer; display: flex;
+      align-items: flex-start; gap: 12px;
+    }
+    .cve-header:hover { background: var(--surface2); }
+    .score-badge {
+      min-width: 48px; height: 48px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 700; flex-shrink: 0;
+    }
+    .score-critical { background: rgba(239,68,68,0.15); color: var(--red); }
+    .score-high { background: rgba(245,158,11,0.15); color: var(--orange); }
+    .score-medium { background: rgba(245,158,11,0.1); color: #fbbf24; }
+    .score-low { background: rgba(16,185,129,0.15); color: var(--green); }
+    .cve-info { flex: 1; min-width: 0; }
+    .cve-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .cve-meta { font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+    .cve-meta .tag {
+      background: var(--surface2); padding: 2px 8px; border-radius: 10px;
+    }
+    .kev-tag { background: rgba(239,68,68,0.15); color: var(--red); }
+    .net-tag { background: rgba(99,102,241,0.15); color: var(--accent2); }
+
+    .cve-details {
+      padding: 0 16px 16px; display: none; border-top: 1px solid var(--border);
+    }
+    .cve-details.open { display: block; }
+    .cve-details p { font-size: 13px; line-height: 1.6; margin: 12px 0; color: var(--muted); }
+    .cve-details .reasons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .cve-details .reason {
+      font-size: 11px; padding: 3px 8px; border-radius: 6px;
+      background: var(--surface2); color: var(--muted);
+    }
+    .cve-details .actions { display: flex; gap: 8px; }
+
+    /* Profile panel */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+      align-items: center; justify-content: center; z-index: 100;
+      display: none;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 24px; width: 90%; max-width: 480px;
+      max-height: 85vh; overflow-y: auto;
+    }
+    .modal h3 { font-size: 18px; margin-bottom: 16px; }
+    .modal .form-group { margin-bottom: 14px; }
+    .modal label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; padding: 12px 20px;
+      border-radius: 8px; font-size: 14px; z-index: 200;
+      animation: slideIn 0.3s ease;
+    }
+    .toast-success { background: var(--green); color: white; }
+    .toast-error { background: var(--red); color: white; }
+    @keyframes slideIn { from { transform: translateX(100px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+    /* Loading */
+    .loading { text-align: center; padding: 40px; color: var(--muted); }
+    .spinner {
+      width: 32px; height: 32px; border: 3px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin 0.8s linear infinite; margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Subscriptions list */
+    .sub-item {
+      display: flex; align-items: center; gap: 10px; padding: 10px;
+      background: var(--surface2); border-radius: 8px; margin-bottom: 8px;
+    }
+
+    /* Sidebar */
+    .sidebar-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
+    }
+    .sidebar-card h3 {
+      font-size: 14px; font-weight: 600; margin-bottom: 12px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .kev-list {
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .kev-item {
+      padding: 10px; background: var(--surface2); border-radius: 8px;
+      font-size: 12px; cursor: pointer; transition: all 0.2s;
+      border-left: 3px solid transparent;
+    }
+    .kev-item:hover {
+      background: var(--border);
+    }
+    .kev-item.highlighted {
+      border-left-color: var(--red);
+      background: rgba(239, 68, 68, 0.1);
+    }
+    .kev-item .kev-id {
+      font-weight: 600; color: var(--accent);
+    }
+    .kev-item .kev-date {
+      color: var(--muted); font-size: 11px; margin-top: 4px;
+    }
+
+    /* SBOM Upload */
+    .sbom-upload {
+      border: 2px dashed var(--border); border-radius: 8px;
+      padding: 20px; text-align: center; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .sbom-upload:hover {
+      border-color: var(--accent); background: rgba(99, 102, 241, 0.05);
+    }
+    .sbom-upload.dragover {
+      border-color: var(--accent); background: rgba(99, 102, 241, 0.1);
+    }
+    .sbom-upload input { display: none; }
+    .sbom-upload .icon { font-size: 32px; margin-bottom: 8px; }
+    .sbom-upload .text { font-size: 13px; color: var(--muted); }
+
+    /* EPSS Arrow */
+    .epss-arrow {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 12px; font-weight: 600;
+    }
+    .epss-arrow.up { color: var(--green); }
+    .epss-arrow.down { color: var(--red); }
+    .epss-arrow.neutral { color: var(--muted); }
+    .epss-arrow .arrow-icon {
+      font-size: 14px;
+    }
+    .epss-arrow .value {
+      font-size: 11px;
+    }
+    .sub-item .sub-type {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;
+      color: var(--accent2); min-width: 60px;
+    }
+    .sub-item .sub-value { flex: 1; font-size: 13px; }
+    .sub-item .sub-del {
+      background: none; border: none; color: var(--red);
+      cursor: pointer; font-size: 16px; padding: 4px;
+    }
+
+    /* Notification targets */
+    .notif-item {
+      display: flex; align-items: center; gap: 10px; padding: 10px;
+      background: var(--surface2); border-radius: 8px; margin-bottom: 8px;
+    }
+    .notif-item .notif-type {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;
+      min-width: 60px; color: var(--orange);
+    }
+    .notif-item .notif-url { flex: 1; font-size: 12px; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .notif-item .notif-del {
+      background: none; border: none; color: var(--red); cursor: pointer; font-size: 16px;
+    }
+
+    .empty-state { text-align: center; padding: 40px; color: var(--muted); }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+
+    @media (max-width: 640px) {
+      .search-row { flex-direction: column; }
+      .cve-meta { flex-direction: column; gap: 4px; }
+    }
+  </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <div class="logo">🛡️</div>
-      <div>
-        <h1>CVE Tracker</h1>
-        <div class="sub">Live vulnerabilities, scored by exploitability in the wild</div>
-      </div>
+  <!-- Navigation Bar -->
+  <header class="navbar">
+    <div class="navbar-content">
+      <a href="/" class="navbar-brand">
+        <span class="logo-icon">🛡️</span>
+        <span class="logo-text">CVE Tracker</span>
+      </a>
+      <nav class="navbar-links">
+        <a href="/" class="navbar-link active">Dashboard</a>
+        <a href="/api/stats" class="navbar-link">Stats</a>
+        <div class="navbar-spacer"></div>
+        <button class="navbar-btn" onclick="openProfileModal()">
+          <span class="btn-icon">👤</span>
+          <span id="profileBadge">Create Profile</span>
+        </button>
+      </nav>
     </div>
   </header>
 
-  <div class="toolbar">
-    <div class="search">
-      <span class="icon">🔍</span>
-      <input id="q" type="text" placeholder="Search CVE ID, vendor, keyword…" autocomplete="off">
-    </div>
-    <div class="filters">
-      <button class="chip active" data-filter="all">All</button>
-      <button class="chip" data-filter="kev">Exploited in the wild</button>
-      <button class="chip" data-filter="high">High score (80+)</button>
-    </div>
-  </div>
+  <!-- Main Layout -->
+  <div class="app-layout">
+    <!-- Search & Filters -->
+    <main class="main-content">
 
-  <div class="stats" id="stats">
-    <span>Loading…</span>
-  </div>
-
-  <div class="list" id="list">
-    <div class="loading"><span class="spinner"></span> Fetching CVE feed…</div>
-  </div>
-
-  <div class="subscribe">
-    <h2>Subscribe to alerts</h2>
-    <p>Get notified when new high-exploitability CVEs drop. No spam, just signal.</p>
-    <form class="sub-form" id="subForm">
-      <input type="email" id="email" placeholder="you@example.com" required>
-      <select id="minScore">
-        <option value="0">All CVEs</option>
-        <option value="40">Score 40+</option>
-        <option value="60" selected>Score 60+ (notable)</option>
-        <option value="80">Score 80+ (critical)</option>
-      </select>
-      <button type="submit">Subscribe</button>
-    </form>
-    <div class="msg" id="subMsg"></div>
-  </div>
-
-  <footer>
-    Data: <a href="https://nvd.nist.gov/" target="_blank">NVD</a> ·
-    <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank">CISA KEV</a>.
-    Refreshed hourly. Built with Cloudroom.
-  </footer>
-
-<script>
-const $ = (s) => document.querySelector(s);
-let ALL = [];
-let filter = 'all';
-let timer;
-
-function scoreClass(s) { return s >= 80 ? 'score-high' : s >= 40 ? 'score-med' : 'score-low'; }
-function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
-
-function render(cves) {
-  const list = $('#list');
-  if (!cves.length) {
-    list.innerHTML = '<div class="empty">No CVEs match. Try a different search or filter.</div>';
-    return;
-  }
-  list.innerHTML = cves.map(c => `
+    <!-- Search & Filters -->
     <div class="card">
-      <div class="score-badge ${scoreClass(c.score)}">${c.score}</div>
-      <div class="cve-main">
-        <h3>${esc(c.description.length > 120 ? c.description.slice(0,120)+'…' : c.description)}</h3>
-        <div class="id">${esc(c.id)}</div>
-        <div class="meta">
-          <span class="tag sev sev-${c.severity || 'N/A'}">${c.severity || 'N/A'}</span>
-          ${c.exploited ? '<span class="tag kev">⚡ EXPLOITED</span>' : ''}
-          <span>📅 ${new Date(c.published).toLocaleDateString()}</span>
-          ${c.cvss ? `<span>CVSS: ${c.cvss}</span>` : ''}
-        </div>
+      <div class="search-row">
+        <input type="text" id="searchInput" placeholder="Search CVEs by ID, title, or description…"
+          onkeydown="if(event.key==='Enter')doSearch()">
+        <button class="btn btn-primary" onclick="doSearch()">Search</button>
       </div>
-      <div class="actions">
-        <a href="https://nvd.nist.gov/vuln/detail/${c.id}" target="_blank">View on NVD →</a>
+      <div class="filter-chips">
+        <div class="chip active" data-filter="" onclick="setFilter('')">All</div>
+        <div class="chip" data-filter="kev" onclick="setFilter('kev')">KEV Only</div>
+        <div class="chip" data-filter="high" onclick="setFilter('high')">High Score</div>
+        <div class="chip" data-filter="internet" onclick="setFilter('internet')">Internet-Facing</div>
       </div>
     </div>
-  `).join('');
-}
 
-function applyFilter() {
-  let list = ALL;
-  if (filter === 'kev') list = list.filter(c => c.exploited);
-  if (filter === 'high') list = list.filter(c => c.score >= 80);
-  const term = $('#q').value.trim().toLowerCase();
-  if (term) {
-    list = list.filter(c =>
-      c.id.toLowerCase().includes(term) || c.description.toLowerCase().includes(term)
-    );
-  }
-  render(list.slice(0, 50));
-  const exploited = ALL.filter(c => c.exploited).length;
-  $('#stats').innerHTML = `<span><b>${ALL.length}</b> CVEs tracked</span>
-    <span><b>${exploited}</b> exploited in the wild</span>
-    <span>Updated ${new Date(STATE.updatedAt).toLocaleTimeString()}</span>`;
-}
+    <!-- My Subscriptions (shown when profile exists) -->
+    <div class="card" id="subsCard" style="display:none">
+      <h2><span class="icon">🔔</span> My Subscriptions</h2>
+      <div id="subsList"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <input type="text" id="subKeyword" placeholder="Keyword (e.g. Apache)" style="flex:1;min-width:150px">
+        <input type="text" id="subVendor" placeholder="Vendor (optional)" style="flex:1;min-width:150px">
+        <select id="subType" style="width:120px">
+          <option value="search">Search</option>
+          <option value="kev">KEV</option>
+          <option value="vendor">Vendor</option>
+        </select>
+        <button class="btn btn-primary btn-sm" onclick="addSubscription()">Add</button>
+      </div>
+    </div>
 
-let STATE = { updatedAt: null };
+    <!-- Notification Targets -->
+    <div class="card" id="notifCard" style="display:none">
+      <h2><span class="icon">📡</span> Notifications</h2>
+      <div id="notifList"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <select id="notifType" style="width:130px">
+          <option value="webhook">Webhook</option>
+          <option value="slack">Slack</option>
+          <option value="teams">Teams</option>
+        </select>
+        <input type="text" id="notifUrl" placeholder="Webhook URL" style="flex:1;min-width:200px">
+        <button class="btn btn-primary btn-sm" onclick="addNotification()">Add</button>
+      </div>
+    </div>
 
-async function load() {
-  try {
-    const r = await fetch('/api/cves');
-    const j = await r.json();
-    ALL = j.cves || [];
-    STATE = { updatedAt: j.updatedAt };
-    applyFilter();
-  } catch (e) {
-    $('#list').innerHTML = '<div class="empty">Could not load data. Is the server running?</div>';
-  }
-}
+    <!-- RSS Feed link -->
+    <div class="card" id="rssCard" style="display:none">
+      <h2><span class="icon">📰</span> RSS Feed</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:10px">
+        Subscribe to your filtered CVE feed in any RSS reader.
+      </p>
+      <div style="display:flex;gap:8px;align-items:center">
+        <code id="rssUrl" style="flex:1;background:var(--surface2);padding:8px 12px;border-radius:6px;font-size:12px;color:var(--accent2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></code>
+        <button class="btn btn-outline btn-sm" onclick="copyRSS()">Copy</button>
+      </div>
+    </div>
 
-$('#q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(applyFilter, 200); });
-document.querySelectorAll('.chip').forEach(chip => {
-  chip.addEventListener('click', () => {
-    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
-    chip.classList.add('active');
-    filter = chip.dataset.filter;
-    applyFilter();
-  });
-});
+    <!-- CVE List -->
+    <div id="cveList" class="cve-list">
+      <div class="loading"><div class="spinner"></div>Loading CVEs…</div>
+    </div>
+    </main>
 
-$('#subForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const msg = $('#subMsg');
-  msg.className = 'msg';
-  msg.textContent = 'Subscribing…';
-  try {
-    const r = await fetch('/api/subscribe', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: $('#email').value, minScore: $('#minScore').value })
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <!-- Top 10 Exploited -->
+    <div class="sidebar-card">
+      <h3>🔥 Top Exploited Vulnerabilities</h3>
+      <div id="topExploitedList" class="kev-list">
+        <div class="loading" style="padding:20px"><div class="spinner"></div>Loading…</div>
+      </div>
+    </div>
+
+    <!-- SBOM Upload -->
+    <div class="sidebar-card">
+      <h3>📦 Upload SBOM</h3>
+      <div class="sbom-upload" id="sbomUpload" onclick="document.getElementById('sbomFile').click()">
+        <div class="icon">📄</div>
+        <div class="text">Drop CycloneDX SBOM here<br>or click to browse</div>
+        <input type="file" id="sbomFile" accept=".json,.xml" style="display:none" onchange="uploadSBOM()">
+      </div>
+      <div id="sbomStatus" style="margin-top:10px;font-size:12px;color:var(--muted)"></div>
+    </div>
+
+    <!-- EPSS Legend -->
+    <div class="sidebar-card">
+      <h3>📊 EPSS Scoring</h3>
+      <div style="font-size:12px;line-height:1.6;color:var(--muted)">
+        <div><span style="color:var(--red)">▲</span> Internet-facing (+1.5x baseline)</div>
+        <div><span style="color:var(--orange)">—</span> High severity baseline</div>
+        <div><span style="color:var(--green)">▼</span> Low severity baseline</div>
+      </div>
+      <p style="font-size:11px;margin-top:10px;color:var(--muted)">
+        EPSS scores are estimated from CVE characteristics and internet exposure.
+      </p>
+    </div>
+  </aside>
+  </div>
+
+  <!-- Profile Modal -->
+  <div class="modal-overlay" id="profileModal">
+    <div class="modal">
+      <h3 id="modalTitle">Create Profile</h3>
+      <div class="form-group">
+        <label>Profile Name</label>
+        <input type="text" id="profileNameInput" placeholder="e.g. Security Team, SOC Analyst">
+      </div>
+      <div style="display:flex;gap:10px;margin-top:8px">
+        <button class="btn btn-primary" style="flex:1" onclick="submitProfile()">Save</button>
+        <button class="btn btn-outline" onclick="closeProfileModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" style="display:none"></div>
+
+  <script>
+    let cves = [];
+    let activeFilter = '';
+    let currentProfile = null;
+
+    // ── Init ──────────────────────────────────────────────────
+    async function init() {
+      try {
+        const res = await fetch('/api/profiles');
+        if (res.ok) {
+          const data = await res.json();
+          currentProfile = data.profile;
+          updateProfileUI();
+        }
+      } catch {}
+      await Promise.all([loadCves(), loadTopExploited()]);
+    }
+
+    // ── Top Exploited Sidebar ─────────────────────────────────
+    async function loadTopExploited() {
+      const el = document.getElementById('topExploitedList');
+      try {
+        // Get KEV entries sorted by score
+        const params = new URLSearchParams({ filter: 'kev', limit: '10' });
+        const res = await fetch('/api/cves?' + params);
+        const data = await res.json();
+        const topCves = (data.cves || []).slice(0, 10);
+
+        if (!topCves.length) {
+          el.innerHTML = '<div class="empty-state">No KEV vulnerabilities</div>';
+          return;
+        }
+
+        // Get user's subscription CVE IDs for highlighting
+        const subIds = new Set();
+        if (currentProfile) {
+          const subRes = await fetch('/api/subscriptions');
+          if (subRes.ok) {
+            const subData = await subRes.json();
+            // Match by keyword against CVE IDs
+            subData.subscriptions?.forEach(s => {
+              if (s.type === 'search' && s.value) {
+                // Store keyword for matching
+              }
+            });
+          }
+        }
+
+        el.innerHTML = topCves.map((c, i) => {
+          const isHighlighted = c.inKEV && c.score?.internetFacing?.isInternetFacing;
+          const date = c.publishedDate ? new Date(c.publishedDate).toLocaleDateString() : '';
+          return `
+          <div class="kev-item ${isHighlighted ? 'highlighted' : ''}" onclick="searchCve('${c.id}')">
+            <div class="kev-id">${esc(c.id)}</div>
+            <div style="font-size:11px;margin-top:4px;color:var(--muted)">
+              ${esc((c.title || '').substring(0, 50))}${(c.title || '').length > 50 ? '…' : ''}
+            </div>
+            <div class="kev-date">${date} • Score: ${c.score?.total || 0}</div>
+          </div>`;
+        }).join('');
+      } catch (err) {
+        el.innerHTML = '<div class="empty-state">Failed to load</div>';
+      }
+    }
+
+    function searchCve(cveId) {
+      document.getElementById('searchInput').value = cveId;
+      doSearch();
+    }
+
+    async function loadCves() {
+      const el = document.getElementById('cveList');
+      el.innerHTML = '<div class="loading"><div class="spinner"></div>Loading CVEs…</div>';
+
+      const params = new URLSearchParams({ limit: '100' });
+      if (activeFilter) params.set('filter', activeFilter);
+      if (document.getElementById('searchInput').value) params.set('q', document.getElementById('searchInput').value);
+
+      try {
+        const res = await fetch('/api/cves?' + params);
+        const data = await res.json();
+        cves = data.cves || [];
+        renderCves();
+      } catch {
+        el.innerHTML = '<div class="empty-state"><div class="icon">⚠️</div>Failed to load CVEs</div>';
+      }
+    }
+
+    function renderCves() {
+      const el = document.getElementById('cveList');
+      if (!cves.length) {
+        el.innerHTML = '<div class="empty-state"><div class="icon">🔍</div>No CVEs found</div>';
+        return;
+      }
+
+      el.innerHTML = cves.map((c, i) => {
+        const scoreClass = c.score >= 90 ? 'score-critical' : c.score >= 70 ? 'score-high' :
+                           c.score >= 40 ? 'score-medium' : 'score-low';
+        const scoreLabel = c.score >= 90 ? 'CRITICAL' : c.score >= 70 ? 'HIGH' :
+                           c.score >= 40 ? 'MEDIUM' : 'LOW';
+        const date = c.publishedDate ? new Date(c.publishedDate).toLocaleDateString() : '';
+
+        return `
+        <div class="cve-item">
+          <div class="cve-header" onclick="toggleDetails(${i})">
+            <div class="score-badge ${scoreClass}">${c.score}</div>
+            <div class="cve-info">
+              <div class="cve-title">${esc(c.title || c.id)}</div>
+              <div class="cve-meta">
+                <span class="tag">${c.id}</span>
+                ${date ? `<span>${date}</span>` : ''}
+                ${c.inKEV ? '<span class="tag kev-tag">KEV</span>' : ''}
+                ${c.score?.internetFacing?.isInternetFacing ? '<span class="tag net-tag">Internet</span>' : ''}
+                ${c.cvss ? `<span>CVSS ${c.cvss}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="cve-details" id="details-${i}">
+            <p>${esc(c.description || 'No description available')}</p>
+            <div class="reasons">
+              ${(c.reasons || []).map(r => `<span class="reason">${esc(r)}</span>`).join('')}
+            </div>
+            <div class="actions">
+              <a href="https://nvd.nist.gov/vuln/detail/${c.id}" target="_blank" class="btn btn-outline btn-sm">NVD ↗</a>
+              ${c.inKEV ? `<a href="https://www.cisa.gov/known-exploited-vulnerabilities" target="_blank" class="btn btn-outline btn-sm">CISA KEV ↗</a>` : ''}
+              <button class="btn btn-primary btn-sm" onclick="quickSubscribe('${c.id}')">+ Subscribe</button>
+              <button class="btn btn-outline btn-sm" onclick="fetchEPSS('${c.id}')">EPSS</button>
+            </div>
+            <div id="epss-${i}" style="margin-top:8px"></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = s || '';
+      return d.innerHTML;
+    }
+
+    function toggleDetails(i) {
+      window.currentDetailsIndex = i;
+      document.getElementById('details-' + i).classList.toggle('open');
+    }
+
+    // ── EPSS Fetch & Arrow ────────────────────────────────────
+    async function fetchEPSS(cveId) {
+      const el = document.getElementById('epss-' + window.currentDetailsIndex);
+      if (!el) return;
+
+      el.innerHTML = '<span class="loading" style="font-size:11px">Fetching EPSS…</span>';
+
+      try {
+        const res = await fetch('/api/epss/' + encodeURIComponent(cveId));
+        const data = await res.json();
+
+        if (!data.success) {
+          el.innerHTML = '<span style="color:var(--red);font-size:11px">EPSS unavailable</span>';
+          return;
+        }
+
+        const epss = data.epss;
+        const percentile = data.percentile;
+        const delta = data.delta;
+        const arrowClass = delta > 0.1 ? 'up' : delta < -0.1 ? 'down' : 'neutral';
+        const arrowIcon = delta > 0.1 ? '▲' : delta < -0.1 ? '▼' : '—';
+
+        el.innerHTML = `
+          <div class="epss-arrow ${arrowClass}">
+            <span class="arrow-icon">${arrowIcon}</span>
+            <span class="value">EPSS: ${(epss * 100).toFixed(1)}% (p${percentile})</span>
+            <span class="value" style="margin-left:8px">Δ: ${delta > 0 ? '+' : ''}${(delta * 100).toFixed(1)}%</span>
+          </div>
+        `;
+      } catch (err) {
+        el.innerHTML = '<span style="color:var(--red);font-size:11px">Failed to fetch EPSS</span>';
+      }
+    }
+
+    // ── SBOM Upload ──────────────────────────────────────────
+    const sbomUpload = document.getElementById('sbomUpload');
+    const sbomFile = document.getElementById('sbomFile');
+    const sbomStatus = document.getElementById('sbomStatus');
+
+    sbomUpload.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      sbomUpload.classList.add('dragover');
     });
-    const j = await r.json();
-    if (j.ok) { msg.className = 'msg ok'; msg.textContent = j.message; $('#subForm').reset(); }
-    else { msg.className = 'msg err'; msg.textContent = j.error; }
-  } catch { msg.className = 'msg err'; msg.textContent = 'Network error.'; }
-});
 
-load();
-setInterval(load, 5 * 60 * 1000);
-</script>
+    sbomUpload.addEventListener('dragleave', () => {
+      sbomUpload.classList.remove('dragover');
+    });
+
+    sbomUpload.addEventListener('drop', (e) => {
+      e.preventDefault();
+      sbomUpload.classList.remove('dragover');
+      if (e.dataTransfer.files.length) {
+        sbomFile.files = e.dataTransfer.files;
+        uploadSBOM();
+      }
+    });
+
+    async function uploadSBOM() {
+      const file = sbomFile.files[0];
+      if (!file) return;
+
+      sbomStatus.textContent = 'Uploading…';
+
+      const formData = new FormData();
+      formData.append('sbom', file);
+
+      try {
+        const res = await fetch('/api/sbom/upload', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+
+        if (data.ok) {
+          const components = data.filters?.components?.length || 0;
+          const matched = data.matchedCves?.length || 0;
+          sbomStatus.innerHTML = `
+            <div style="color:var(--green)">✓ Processed ${components} components</div>
+            <div style="font-size:11px;margin-top:4px">Matched ${matched} CVEs</div>
+            ${data.matchedCves?.slice(0, 3).map(m => `<div style="font-size:11px">• ${esc(m.id)} (score: ${m.score})</div>`).join('')}
+          `;
+          toast(`SBOM: ${components} components, ${matched} CVEs matched`, 'success');
+        } else {
+          sbomStatus.innerHTML = `<div style="color:var(--red)">✗ ${esc(data.error || 'Upload failed')}</div>`;
+        }
+      } catch (err) {
+        sbomStatus.innerHTML = '<div style="color:var(--red)">✗ Network error: ' + esc(err.message) + '</div>';
+      }
+    }
+
+    // ── Search & Filters ─────────────────────────────────────
+    function doSearch() { loadCves(); }
+
+    function setFilter(f) {
+      activeFilter = f;
+      document.querySelectorAll('.chip').forEach(c => {
+        c.classList.toggle('active', c.dataset.filter === f);
+      });
+      loadCves();
+    }
+
+    // ── Profile ──────────────────────────────────────────────
+    function openProfileModal() {
+      document.getElementById('profileModal').classList.add('open');
+      document.getElementById('profileNameInput').value = currentProfile?.name || '';
+    }
+    function closeProfileModal() {
+      document.getElementById('profileModal').classList.remove('open');
+    }
+
+    async function submitProfile() {
+      const name = document.getElementById('profileNameInput').value.trim();
+      if (!name) return toast('Name required', 'error');
+
+      try {
+        const res = await fetch('/api/profiles', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          currentProfile = data.profile;
+          closeProfileModal();
+          updateProfileUI();
+          toast('Profile created!', 'success');
+          loadSubscriptions();
+          loadNotifications();
+        }
+      } catch { toast('Failed to create profile', 'error'); }
+    }
+
+    function updateProfileUI() {
+      const badge = document.getElementById('profileBadge');
+      const nameEl = document.getElementById('profileBadge');
+      if (currentProfile) {
+        badge.classList.remove('no-profile');
+        nameEl.textContent = currentProfile.name;
+        document.getElementById('subsCard').style.display = '';
+        document.getElementById('notifCard').style.display = '';
+        document.getElementById('rssCard').style.display = '';
+        document.getElementById('rssUrl').textContent =
+          `${location.origin}/api/feeds/${currentProfile.id}/rss`;
+      } else {
+        badge.classList.add('no-profile');
+        nameEl.textContent = 'Create Profile';
+        document.getElementById('subsCard').style.display = 'none';
+        document.getElementById('notifCard').style.display = 'none';
+        document.getElementById('rssCard').style.display = 'none';
+      }
+    }
+
+    // ── Subscriptions ────────────────────────────────────────
+    async function loadSubscriptions() {
+      try {
+        const res = await fetch('/api/subscriptions');
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = document.getElementById('subsList');
+        if (!data.subscriptions?.length) {
+          list.innerHTML = '<p style="color:var(--muted);font-size:13px">No subscriptions yet</p>';
+          return;
+        }
+        list.innerHTML = data.subscriptions.map(s => `
+          <div class="sub-item">
+            <span class="sub-type">${s.type}</span>
+            <span class="sub-value">${esc(s.value || s.keywords?.join(', ') || s.vendor || '')}</span>
+            <button class="sub-del" onclick="deleteSubscription('${s.id}')">✕</button>
+          </div>
+        `).join('');
+      } catch {}
+    }
+
+    async function addSubscription() {
+      const keywords = document.getElementById('subKeyword').value.trim();
+      const vendor = document.getElementById('subVendor').value.trim();
+      const type = document.getElementById('subType').value;
+
+      if (!keywords && !vendor && type === 'search') return toast('Enter a keyword', 'error');
+
+      try {
+        const res = await fetch('/api/subscriptions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type, value: keywords, keywords: keywords ? [keywords] : [], vendor })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          document.getElementById('subKeyword').value = '';
+          document.getElementById('subVendor').value = '';
+          toast('Subscription added', 'success');
+          loadSubscriptions();
+        }
+      } catch { toast('Failed', 'error'); }
+    }
+
+    async function deleteSubscription(id) {
+      try {
+        await fetch('/api/subscriptions/' + id, { method: 'DELETE' });
+        toast('Removed', 'success');
+        loadSubscriptions();
+      } catch {}
+    }
+
+    async function quickSubscribe(cveId) {
+      if (!currentProfile) return toast('Create a profile first', 'error');
+      try {
+        await fetch('/api/subscriptions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'search', value: cveId, keywords: [cveId] })
+        });
+        toast('Subscribed to ' + cveId, 'success');
+        loadSubscriptions();
+      } catch {}
+    }
+
+    // ── Notifications ────────────────────────────────────────
+    async function loadNotifications() {
+      if (!currentProfile) return;
+      try {
+        const res = await fetch('/api/profiles');
+        if (!res.ok) return;
+        const data = await res.json();
+        const notifs = data.profile?.notifications || [];
+        const list = document.getElementById('notifList');
+        if (!notifs.length) {
+          list.innerHTML = '<p style="color:var(--muted);font-size:13px">No notification targets yet</p>';
+          return;
+        }
+        list.innerHTML = notifs.map(n => `
+          <div class="notif-item">
+            <span class="notif-type">${n.type}</span>
+            <span class="notif-url">${esc(n.url || n.webhook_url || '')}</span>
+            <button class="notif-del" onclick="deleteNotification('${n.id}')">✕</button>
+          </div>
+        `).join('');
+      } catch {}
+    }
+
+    async function addNotification() {
+      const type = document.getElementById('notifType').value;
+      const url = document.getElementById('notifUrl').value.trim();
+      if (!url) return toast('Enter a URL', 'error');
+
+      try {
+        const res = await fetch('/api/notifications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type, webhook_url: url })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          document.getElementById('notifUrl').value = '';
+          toast('Notification target added', 'success');
+          loadNotifications();
+        }
+      } catch { toast('Failed', 'error'); }
+    }
+
+    async function deleteNotification(id) {
+      try {
+        await fetch('/api/notifications/' + id, { method: 'DELETE' });
+        toast('Removed', 'success');
+        loadNotifications();
+      } catch {}
+    }
+
+    // ── RSS ──────────────────────────────────────────────────
+    function copyRSS() {
+      navigator.clipboard.writeText(document.getElementById('rssUrl').textContent);
+      toast('RSS URL copied', 'success');
+    }
+
+    // ── Toast ────────────────────────────────────────────────
+    function toast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'toast toast-' + type;
+      el.style.display = '';
+      setTimeout(() => el.style.display = 'none', 3000);
+    }
+
+    init();
+  </script>
 </body>
 </html>
