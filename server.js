@@ -572,6 +572,73 @@ function handleRequest(req, res) {
     return;
   }
 
+  // ── /api/cves/timeline ─────────────────────────────────────
+  if (pathname === '/api/cves/timeline' && req.method === 'GET') {
+    const range = url.searchParams.get('range') || '1d'; // 1d, 7d, 30d, 365d
+    const filter = url.searchParams.get('filter') || '';
+    
+    let cves = global.cveData;
+    if (filter === 'kev') cves = cves.filter(c => c.inKEV);
+    if (filter === 'high') cves = cves.filter(c => c.score?.score >= 50);
+    
+    // Calculate date range
+    const now = new Date();
+    const days = range === '1d' ? 1 : range === '7d' ? 7 : range === '30d' ? 30 : 365;
+    const buckets = [];
+    
+    if (days === 1) {
+      // Hourly buckets for 1 day
+      for (let i = 0; i < 24; i++) {
+        const hourStart = new Date(now);
+        hourStart.setHours(i, 0, 0, 0);
+        const hourEnd = new Date(hourStart);
+        hourEnd.setHours(i + 1, 0, 0, 0);
+        
+        const count = cves.filter(c => {
+          const d = new Date(c.publishedDate);
+          return d >= hourStart && d < hourEnd;
+        }).length;
+        
+        buckets.push({
+          label: `${hourStart.getHours()}:00`,
+          date: hourStart.toISOString(),
+          count
+        });
+      }
+    } else {
+      // Daily buckets for longer ranges
+      const bucketCount = days === 7 ? 7 : days === 30 ? 30 : 12; // 12 months for 1 year
+      const bucketSize = days === 7 ? 1 : days === 30 ? 1 : 30;
+      
+      for (let i = bucketCount - 1; i >= 0; i--) {
+        const bucketEnd = new Date(now);
+        bucketEnd.setDate(bucketEnd.getDate() - (i * bucketSize));
+        const bucketStart = new Date(bucketEnd);
+        bucketStart.setDate(bucketStart.getDate() - bucketSize);
+        
+        let label;
+        if (days === 365) {
+          // Monthly labels
+          label = bucketEnd.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        } else {
+          // Daily labels
+          label = bucketEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        }
+        
+        const count = cves.filter(c => {
+          const d = new Date(c.publishedDate);
+          return d >= bucketStart && d < bucketEnd;
+        }).length;
+        
+        buckets.push({ label, date: bucketStart.toISOString(), count });
+      }
+    }
+    
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, range, buckets }));
+    return;
+  }
+
   // ── /api/profiles ──────────────────────────────────────────
   if (pathname.match(/^\/api\/profiles\/[^/]+$/) && req.method === 'GET') {
     const profileId = pathname.split('/api/profiles/')[1];
