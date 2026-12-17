@@ -758,27 +758,8 @@
     }
 
     // ── SBOM Upload ──────────────────────────────────────────
-    const sbomUpload = document.getElementById('sbomUpload');
     const sbomFile = document.getElementById('sbomFile');
     const sbomStatus = document.getElementById('sbomStatus');
-
-    sbomUpload.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      sbomUpload.classList.add('dragover');
-    });
-
-    sbomUpload.addEventListener('dragleave', () => {
-      sbomUpload.classList.remove('dragover');
-    });
-
-    sbomUpload.addEventListener('drop', (e) => {
-      e.preventDefault();
-      sbomUpload.classList.remove('dragover');
-      if (e.dataTransfer.files.length) {
-        sbomFile.files = e.dataTransfer.files;
-        uploadSBOM();
-      }
-    });
 
     async function uploadSBOM() {
       const file = sbomFile.files[0];
