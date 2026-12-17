@@ -86,6 +86,12 @@ function loadConfig() {
     console.warn('[cve-tracker] Config load error:', e.message);
     global.config = {};
   }
+  // Auto-generate SECRET if not configured
+  if (!global.config.secret && !process.env.SECRET) {
+    global.config.secret = crypto.randomBytes(32).toString('hex');
+    saveConfig();
+    console.log('[cve-tracker] Auto-generated SECRET for cookie signing');
+  }
 }
 
 function saveConfig() {
@@ -107,10 +113,7 @@ function setProviderConfig(providerId, config) {
 }
 
 function makeCookie(profileId) {
-  const secret = global.config.secret || process.env.SECRET || null;
-  if (!secret) {
-    throw new Error('SECRET not configured. Set global.config.secret or SECRET env var.');
-  }
+  const secret = global.config.secret || process.env.SECRET;
   const sig = crypto.createHmac('sha256', secret)
     .update(profileId).digest('hex'); // Full 256-bit signature
   return `${profileId}.${sig}`;
