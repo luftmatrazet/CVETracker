@@ -139,10 +139,10 @@
     /* Cards */
     .card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 20px; margin-bottom: 16px;
+      border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px;
     }
-    .card h2 { font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-    .card h2 .icon { font-size: 18px; }
+    .card h2 { font-size: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+    .card h2 .icon { font-size: 14px; }
 
     /* Inputs */
     input, select, textarea {
@@ -166,11 +166,11 @@
     .btn-sm { padding: 5px 12px; font-size: 12px; }
 
     /* Search */
-    .search-row { display: flex; gap: 10px; margin-bottom: 16px; }
-    .search-row input { flex: 1; }
-    .filter-chips { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .search-row input { flex: 1; padding: 8px 12px; font-size: 13px; }
+    .filter-chips { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
     .chip {
-      padding: 6px 14px; border-radius: 20px; font-size: 13px;
+      padding: 5px 12px; border-radius: 16px; font-size: 12px;
       background: var(--surface2); border: 1px solid var(--border);
       color: var(--muted); cursor: pointer; transition: all 0.2s;
     }
@@ -338,19 +338,20 @@
     /* Sidebar */
     .sidebar-card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
+      border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px;
     }
     .sidebar-card h3 {
-      font-size: 14px; font-weight: 600; margin-bottom: 12px;
+      font-size: 13px; font-weight: 600; margin-bottom: 10px;
       display: flex; align-items: center; gap: 8px;
     }
     .kev-list {
-      display: flex; flex-direction: column; gap: 8px;
+      display: flex; flex-direction: column; gap: 6px;
     }
     .kev-item {
-      padding: 10px; background: var(--surface2); border-radius: 8px;
+      padding: 8px 10px; background: var(--surface2); border-radius: 6px;
       font-size: 12px; cursor: pointer; transition: all 0.2s;
       border-left: 3px solid transparent;
+      position: relative;
     }
     .kev-item:hover {
       background: var(--border);
@@ -360,11 +361,65 @@
       background: rgba(239, 68, 68, 0.1);
     }
     .kev-item .kev-id {
-      font-weight: 600; color: var(--accent);
+      font-weight: 600; color: var(--accent); font-size: 11px;
+    }
+    .kev-item .kev-title {
+      color: var(--muted); font-size: 11px; margin-top: 2px;
+      line-height: 1.3;
     }
     .kev-item .kev-date {
-      color: var(--muted); font-size: 11px; margin-top: 4px;
+      color: var(--muted); font-size: 10px; margin-top: 2px;
     }
+    
+    /* KEV Tooltip on hover */
+    .kev-tooltip {
+      position: absolute;
+      left: -8px;
+      top: -8px;
+      transform: translateY(-100%);
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 14px;
+      max-width: 360px;
+      width: max-content;
+      max-width: min(360px, calc(100vw - 360px));
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      font-size: 12px;
+    }
+    .kev-item:hover .kev-tooltip {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .kev-tooltip .tip-id {
+      color: var(--accent); font-weight: 700; font-size: 12px;
+      margin-bottom: 6px;
+    }
+    .kev-tooltip .tip-title {
+      color: var(--text); font-size: 12px; font-weight: 600;
+      margin-bottom: 6px; line-height: 1.4;
+    }
+    .kev-tooltip .tip-desc {
+      color: var(--muted); font-size: 11px; line-height: 1.5;
+      margin-bottom: 8px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+    .kev-tooltip .tip-meta {
+      display: flex; gap: 12px; font-size: 10px; color: var(--muted);
+      border-top: 1px solid var(--border); padding-top: 8px; margin-top: 6px;
+    }
+    .kev-tooltip .tip-score {
+      font-weight: 600;
+    }
+    .kev-tooltip .tip-score.critical { color: var(--red); }
+    .kev-tooltip .tip-score.high { color: var(--orange); }
+    .kev-tooltip .tip-score.medium { color: var(--yellow); }
+    .kev-tooltip .tip-score.low { color: var(--green); }
 
     /* SBOM Upload */
     .sbom-upload {
@@ -386,9 +441,9 @@
       display: flex; gap: 6px;
     }
     .range-btn {
-      padding: 6px 12px; border: 1px solid var(--border);
+      padding: 4px 10px; border: 1px solid var(--border);
       background: var(--surface2); color: var(--muted);
-      border-radius: 6px; font-size: 12px; cursor: pointer;
+      border-radius: 5px; font-size: 11px; cursor: pointer;
       transition: all 0.2s;
     }
     .range-btn:hover {
@@ -399,9 +454,9 @@
       color: white;
     }
     .timeline-chart {
-      height: 200px; position: relative;
+      height: 160px; position: relative;
       background: var(--surface2); border-radius: 8px;
-      padding: 10px;
+      padding: 8px;
     }
     .timeline-chart svg {
       width: 100%; height: 100%;
@@ -417,7 +472,7 @@
       stroke: var(--border); stroke-width: 1;
     }
     .timeline-chart .axis-label {
-      fill: var(--muted); font-size: 11px;
+      fill: var(--muted); font-size: 10px;
       font-family: var(--font);
     }
     .timeline-chart .grid-line {
@@ -426,12 +481,12 @@
     .timeline-chart .tooltip {
       position: absolute; background: var(--surface);
       border: 1px solid var(--border); border-radius: 6px;
-      padding: 8px 12px; font-size: 12px; pointer-events: none;
+      padding: 6px 10px; font-size: 11px; pointer-events: none;
       z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
     }
     .timeline-chart .tooltip strong { color: var(--text); }
-    .timeline-chart .tooltip em { font-size: 11px; color: var(--accent); font-style: normal; }
-    #timelineDetail { display: none; margin-top: 20px; }
+    .timeline-chart .tooltip em { font-size: 10px; color: var(--accent); font-style: normal; }
+    #timelineDetail { display: none; margin-top: 12px; }
     .detail-row { transition: background 0.15s; }
     .detail-row:hover { background: var(--panel2); }
     .sbom-upload .text { font-size: 13px; color: var(--muted); }
@@ -726,13 +781,23 @@
         el.innerHTML = topCves.map((c, i) => {
           const isHighlighted = c.inKEV && c.score?.internetFacing?.isInternetFacing;
           const date = c.publishedDate ? new Date(c.publishedDate).toLocaleDateString() : '';
+          const score = c.score || 0;
+          const sevClass = score >= 90 ? 'critical' : score >= 70 ? 'high' : score >= 40 ? 'medium' : 'low';
           return `
           <div class="kev-item ${isHighlighted ? 'highlighted' : ''}" onclick="searchCve('${c.id}')" title="Click to search">
             <div class="kev-id">${esc(c.id)} <span style="float:right;font-size:10px;color:var(--accent)">→</span></div>
-            <div style="font-size:11px;margin-top:4px;color:var(--muted)">
-              ${esc((c.title || '').substring(0, 50))}${(c.title || '').length > 50 ? '…' : ''}
+            <div class="kev-title">${esc((c.title || '').substring(0, 45))}${(c.title || '').length > 45 ? '…' : ''}</div>
+            <div class="kev-date">${date}</div>
+            <div class="kev-tooltip">
+              <div class="tip-id">${esc(c.id)}</div>
+              <div class="tip-title">${esc(c.title || 'No title')}</div>
+              <div class="tip-desc">${esc(c.description || 'No description available')}</div>
+              <div class="tip-meta">
+                <span>Score: <span class="tip-score ${sevClass}">${score.toFixed(1)}</span></span>
+                <span>${date}</span>
+                ${c.inKEV ? '<span style="color:var(--red)">🔴 KEV</span>' : ''}
+              </div>
             </div>
-            <div class="kev-date">${date} • Score: ${c.score || 0}</div>
           </div>`;
         }).join('');
       } catch (err) {
