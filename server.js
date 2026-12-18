@@ -60,6 +60,13 @@ const OAUTH_PROVIDERS = {
     tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
     userInfoUrl: 'https://graph.microsoft.com/v1.0/me',
     scope: 'openid email profile'
+  },
+  facebook: {
+    name: 'Facebook',
+    authUrl: 'https://www.facebook.com/v19.0/dialog/oauth',
+    tokenUrl: 'https://graph.facebook.com/v19.0/oauth/access_token',
+    userInfoUrl: 'https://graph.facebook.com/v19.0/me?fields=id,name,email,picture',
+    scope: 'email public_profile'
   }
 };
 
@@ -959,7 +966,9 @@ function handleRequest(req, res) {
       const userInfo = await userResponse.json();
 
       // Create or update profile
-      const email = userInfo.email || userInfo.preferred_username || userInfo.login;
+      // Facebook: email may be null if user didn't grant email permission — use ID as fallback
+      const email = userInfo.email || userInfo.preferred_username || userInfo.login ||
+        (providerId === 'facebook' ? userInfo.id + '@facebook.user' : null);
       if (!email) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Could not retrieve email from provider' }));
