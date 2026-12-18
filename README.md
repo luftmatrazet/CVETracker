@@ -33,6 +33,51 @@ node server.js
 Data is cached in `.cache/` (refreshes every 30 minutes). Profiles and subscriptions
 are stored in `.cache/profiles.json`.
 
+## Backfill Historical Data
+
+By default, the server fetches only the 500 most recent NVD CVEs on first run. To
+backfill your database with recent vulnerabilities (e.g. the last 30 days), use the
+included `backfill.js` script.
+
+### Quick start
+
+```bash
+# Fetch ~10,000 recent CVEs from the NVD API
+node backfill.js
+
+# Then restart the server to load the data
+node server.js
+```
+
+### How it works
+
+The script tail-pages through the NVD CVE API from the newest entries backwards:
+
+1. Queries the NVD API to find the total number of CVEs
+2. Starts at the highest `startIndex` and works backwards (1,000 per page)
+3. Stops after fetching a configured number of pages (default: 40 = 10,000 CVEs)
+4. Filters out any CVEs older than your cutoff date (default: 30 days ago)
+5. Saves to `.cache/nvd.json` for the server to pick up
+
+The NVD API doesn't support date-range filtering, so the script uses tail-paging to
+get the most recent CVEs. With ~450,000 total CVEs in the NVD, fetching 40 pages of
+250 each gives you CVEs from roughly the last 2 months.
+
+### Script configuration
+
+Edit the constants at the top of `backfill.js` to adjust:
+
+| Constant | Default | Description |
+|----------|---------|-------------|
+| `PAGES` | 40 | Number of API pages to fetch (×250 CVEs per page) |
+| `SLEEP_MS` | 1200 | Delay between requests (ms) — respects NVD rate limits |
+| `DAYS` | 30 | Only keep CVEs published within this many days |
+
+### Rate limiting
+
+The NVD API allows ~5 requests per 30 seconds. The script waits 1.2 seconds between
+requests and automatically retries on rate-limit responses (HTTP 429).
+
 ## Configuration
 
 Configuration is stored in `.cache/config.json`. Copy `.cache/config.example.json`
@@ -79,15 +124,20 @@ For LDAP/AD authentication, set the `ldap.url` and `ldap.domain` in the config. 
 
 ### Public
 - `GET /api/cves` — List CVEs (params: `q`, `filter`, `limit`)
+- `GET /api/cves/timeline` — Timeline bucketed data for charting (params: `days`, `tz`)
+- `GET /api/cves/timeline/detail` — CVEs in a date range (params: `start`, `end`, `filter`)
 - `GET /api/stats` — Server statistics
 - `GET /api/auth/providers` — List available OAuth providers
 
-### Authenticated (cookie-based)
-- `GET /api/profiles` — Get current profile
+### Profile & subscriptions
+- `GET /api/profiles` — List all profiles
+- `GET /api/profiles/:id` — Get a specific profile
+- `POST /api/profiles` — Create profile (auto-creates if missing)
 - `PUT /api/profiles/name` — Update profile name
 - `GET /api/subscriptions` — List subscriptions
 - `POST /api/subscriptions` — Add subscription
 - `DELETE /api/subscriptions/:id` — Remove subscription
+- `GET /api/notifications` — List notification targets
 - `POST /api/notifications` — Add notification target
 - `DELETE /api/notifications/:id` — Remove notification target
 - `GET /api/feeds/:id/rss` — Generate RSS feed for profile
@@ -104,9 +154,20 @@ For LDAP/AD authentication, set the `ldap.url` and `ldap.domain` in the config. 
 
 ## Files
 
-- `server.js` — Node HTTP server, data fetching, scoring, search, subscribe API
-- `public/index.html` — dark dashboard UI
+- `server.js` — Node HTTP server, data fetching, scoring, search, timeline API
+- `public/index.html` — dark dashboard UI with timeline chart
+- `public/profile.html` — profile settings, subscriptions, notifications, RSS feed
+- `backfill.js` — backfill script for historical NVD data
 - `.cache/` — cached upstream feeds, profiles, and configuration (gitignored)
 - `.cache/config.example.json` — configuration template
+
+## Dashboard Features
+
+### CVE Timeline Chart
+- SVG bar chart showing CVE publication counts over time
+- Range selector: **1 Day**, **7 Days**, **30 Days**, **3 Months**, **6 Months**, **1 Year**, **All**
+- Bars colored by intensity: green → yellow → orange → red
+- Click any bar to see the CVEs from that time period listed below
+- Detail view shows CVE ID, title, CVSS score, severity badge, publish date, and KEV status
 
 Built with [Cloudroom](https://cloudroom.dev).
